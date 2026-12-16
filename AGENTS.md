@@ -37,4 +37,4 @@ git diff --check
 
 经用户要求发布时，在自有 main 上运行 GitHub Actions 的 **SeerCat Linux release**，输入 VERSION 中的精确版本。也可在已提交的干净源码上完成前端构建后运行 `bash tools/seercat-package.sh` 并手动发布相同制品。两种途径选择其一。
 
-检查 `gokele/sub2api/releases/latest` 指向本次正式标签，确认 `sub2api_<版本>_linux_amd64.tar.gz` 和 `checksums.txt` 都可下载、校验通过，归档根目录包含嵌入前端的 `sub2api`。不要把带 `-seerCat.N` 的自有版本标成预发布。发布与生产安装分开进行。
+检查 `gokele/sub2api/releases/latest` 指向本次正式标签，确认 `sub2api_<版本>_linux_amd64.tar.gz` 和独立附件 `checksums.txt` 都可下载、校验通过。`tar -tzf` 的输出必须只有一行 `sub2api`，即根目录下已嵌入前端的可执行文件。许可证、源码与说明通过发布页链接提供。不要把带 `-seerCat.N` 的自有版本标成预发布。发布与生产安装分开进行。

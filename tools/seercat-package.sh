@@ -13,8 +13,6 @@ trap 'rm -r -- "$work"' EXIT
 out="$PWD/dist/v$version"
 mkdir -p "$out"
 archive="sub2api_${version}_linux_amd64.tar.gz"
-# Bundle only tracked notices and installer files, never local config or credentials.
-git archive HEAD LICENSE LICENSE-GPL-3.0 FORK-NOTICE.md AGENTS.md README.md README_CN.md deploy/install.sh | tar -xf - -C "$work"
 (
   cd backend
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=readonly -trimpath -buildvcs=false -tags=embed \
@@ -22,7 +20,11 @@ git archive HEAD LICENSE LICENSE-GPL-3.0 FORK-NOTICE.md AGENTS.md README.md READ
     -o "$work/sub2api" ./cmd/server
 )
 export COPYFILE_DISABLE=1
-tar -czf "$out/$archive" -C "$work" sub2api LICENSE LICENSE-GPL-3.0 FORK-NOTICE.md AGENTS.md README.md README_CN.md deploy/install.sh
+# SEERCAT-CUSTOM(fork-update) — the archive must contain just the executable.
+test -s "$work/sub2api" && test -x "$work/sub2api" || exit 1
+tar -czf "$out/$archive" -C "$work" sub2api
+entries=$(tar -tzf "$out/$archive")
+[[ "$entries" == sub2api ]] || { echo "Expected only sub2api at the archive root" >&2; exit 1; }
 (
   cd "$out"
   if command -v sha256sum >/dev/null; then

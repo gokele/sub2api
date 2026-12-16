@@ -25,7 +25,7 @@
 
 ### Linux amd64 更新
 
-从[本仓库的正式发布页](https://github.com/gokele/sub2api/releases/latest)下载 Linux amd64 压缩包和 `checksums.txt`，在同一目录用 `sha256sum -c checksums.txt` 校验。压缩包根目录下的 `sub2api` 已嵌入前端。
+从[本仓库的正式发布页](https://github.com/gokele/sub2api/releases/latest)下载 Linux amd64 压缩包和独立附件 `checksums.txt`，在同一目录用 `sha256sum -c checksums.txt` 校验。压缩包内只有根目录下的可执行文件 `sub2api`，已嵌入前端。
 
 从官方版首次迁移时，先备份当前二进制、配置和数据库。在维护窗口停止原进程，只替换可执行文件，保留原路径、权限、启动参数和数据目录。启动后核对版本并检查业务。宝塔现有 Go 项目无需再运行 systemd 安装脚本。
 
