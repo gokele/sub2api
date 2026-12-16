@@ -98,6 +98,74 @@ describe('BulkEditAccountModal', () => {
     } as any)
   })
 
+  // SEERCAT-CUSTOM(gpt63-persistent)
+  describe('GPT-6.3 persistent compatibility', () => {
+    const selected = { selectedPlatforms: ['openai'], selectedTypes: ['oauth', 'apikey'] }
+    const choice = (value: string) => `input[name="bulk-gpt63-persistent"][value="${value}"]`
+
+    it.each([['enable', true], ['disable', false]] as const)('submits %s for only the selected accounts', async (action, enabled) => {
+      const wrapper = mountModal(selected)
+      expect((wrapper.get(choice('keep')).element as HTMLInputElement).checked).toBe(true)
+      await wrapper.get(choice(action)).setValue()
+      await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+      expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+        extra: { openai_gpt63_persistent_compat: enabled }
+      })
+    })
+
+    it('uses the filter snapshot when editing all matches and keeps other fields', async () => {
+      const filters = { platform: 'openai', group: '5' }
+      const wrapper = mountModal({
+        accountIds: [],
+        target: { ...selected, mode: 'filtered', filters, previewCount: 160 }
+      })
+      expect(wrapper.text()).toContain('admin.accounts.bulkEdit.filteredInfo')
+      await wrapper.get(choice('enable')).setValue()
+      await wrapper.get('#bulk-edit-openai-passthrough-model-filter-enabled').setValue(true)
+      await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+      expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith({
+        filters,
+        extra: { openai_gpt63_persistent_compat: true, openai_passthrough_model_filter: false }
+      })
+    })
+
+    it('omits the field when reverted, reopened, or changing to unsupported targets', async () => {
+      const wrapper = mountModal(selected)
+      await wrapper.get(choice('enable')).setValue()
+      await wrapper.get(choice('keep')).setValue()
+      await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+      expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+      expect(showError).toHaveBeenCalledWith('admin.accounts.bulkEdit.noFieldsSelected')
+      await wrapper.get(choice('disable')).setValue()
+      await wrapper.setProps({ show: false })
+      await wrapper.setProps({ show: true })
+      expect((wrapper.get(choice('keep')).element as HTMLInputElement).checked).toBe(true)
+      await wrapper.get(choice('enable')).setValue()
+      await wrapper.setProps({ selectedTypes: ['oauth', 'setup-token'] })
+      expect(wrapper.find(choice('enable')).exists()).toBe(false)
+      await wrapper.setProps({ selectedPlatforms: ['openai', 'anthropic'], selectedTypes: ['oauth'] })
+      expect(wrapper.find(choice('enable')).exists()).toBe(false)
+      await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+      expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+    })
+
+    it('shows a rejected off-page account without reporting success', async () => {
+      vi.mocked(adminAPI.accounts.bulkUpdate).mockRejectedValueOnce({
+        reason: 'OPENAI_BULK_TARGET_INVALID', metadata: { account_id: '205' }
+      })
+      const wrapper = mountModal(selected)
+      await wrapper.get(choice('enable')).setValue()
+      await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+      expect(translate).toHaveBeenCalledWith('admin.accounts.bulkEdit.invalidGPT63Target', { id: '205' })
+      expect(wrapper.emitted('updated')).toBeUndefined()
+      expect(showSuccess).not.toHaveBeenCalled()
+    })
+  })
+
   it('批量修改倍率时提示自动同步账号需要先关闭同步', async () => {
     const wrapper = mountModal()
 

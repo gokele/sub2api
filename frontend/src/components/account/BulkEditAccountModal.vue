@@ -17,7 +17,9 @@
               d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
             />
           </svg>
-          {{ t('admin.accounts.bulkEdit.selectionInfo', { count: targetMode === 'filtered' ? targetPreviewCount : accountIds.length }) }}
+          {{ targetMode === 'filtered'
+            ? t('admin.accounts.bulkEdit.filteredInfo', { count: targetPreviewCount })
+            : t('admin.accounts.bulkEdit.selectionInfo', { count: accountIds.length }) }}
         </p>
       </div>
 
@@ -125,6 +127,30 @@
             {{ t('common.enabled') }}
           </label>
         </div>
+      </div>
+
+      <!-- SEERCAT-CUSTOM(gpt63-persistent) -->
+      <div v-if="canEditGPT63Persistent" class="border-t border-gray-200 pt-4 dark:border-dark-600">
+        <fieldset aria-describedby="bulk-gpt63-hint">
+          <legend class="input-label mb-0">{{ t('admin.accounts.openai.gpt63PersistentCompat') }}</legend>
+          <p id="bulk-gpt63-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            {{ t('admin.accounts.openai.gpt63PersistentCompatDesc') }}
+          </p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <label v-for="option in gpt63Options" :key="option.value" class="cursor-pointer">
+              <input
+                v-model="gpt63Action"
+                type="radio"
+                name="bulk-gpt63-persistent"
+                :value="option.value"
+                class="peer sr-only"
+              />
+              <span class="block rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 peer-checked:border-primary-600 peer-checked:bg-primary-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500 peer-focus-visible:ring-offset-2 dark:border-dark-500 dark:text-gray-300 dark:peer-checked:text-white">
+                {{ option.label }}
+              </span>
+            </label>
+          </div>
+        </fieldset>
       </div>
 
       <!-- OpenAI Codex namespace 工具摊平（兼容开关，仅 OAuth） -->
@@ -1711,6 +1737,18 @@ const allOpenAIPassthroughCapable = computed(() => {
   )
 })
 
+// SEERCAT-CUSTOM(gpt63-persistent): server checks the full list, including off-page targets.
+const canEditGPT63Persistent = computed(() =>
+  allOpenAIPassthroughCapable.value && targetSelectedTypes.value.every(t => t === 'oauth' || t === 'apikey')
+)
+const gpt63Options = computed(() => [
+  { value: 'keep', label: t('admin.accounts.bulkEdit.keepCurrent') },
+  { value: 'enable', label: t('admin.accounts.bulkEdit.turnOn') },
+  { value: 'disable', label: t('admin.accounts.bulkEdit.turnOff') }
+] as const)
+const gpt63Action = ref<'keep' | 'enable' | 'disable'>('keep')
+const applyGPT63Persistent = computed(() => canEditGPT63Persistent.value && gpt63Action.value !== 'keep')
+
 const allOpenAIOAuth = computed(() => {
   return (
     targetSelectedPlatforms.value.length === 1 &&
@@ -2161,6 +2199,10 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
     ensureExtra().openai_passthrough_model_filter = openaiPassthroughModelFilterEnabled.value
   }
 
+  if (applyGPT63Persistent.value) {
+    ensureExtra().openai_gpt63_persistent_compat = gpt63Action.value === 'enable'
+  }
+
   // 同时校验可见性：勾选后又改了目标筛选条件时，不应把该键写到非 OAuth 账号上
   if (enableOpenAIFlattenNamespaces.value && allOpenAIOAuthOnly.value) {
     const extra = ensureExtra()
@@ -2395,6 +2437,7 @@ const handleSubmit = async () => {
     enableBaseUrl.value ||
     enableOpenAIPassthrough.value ||
     (enableOpenAIPassthroughModelFilter.value && allOpenAIPassthroughCapable.value) ||
+    applyGPT63Persistent.value ||
     enableOpenAIFlattenNamespaces.value ||
     (enableOpenAILongContextBilling.value && allOpenAIPassthroughCapable.value) ||
     (enableOpenAIIgnoreDefaultServiceTierDowngrade.value && allOpenAIAPIKey.value) ||
@@ -2518,6 +2561,10 @@ const submitBulkUpdate = async (baseUpdates: Record<string, unknown>) => {
       appStore.showError(t('admin.accounts.bulkEdit.rateSyncConflict', {
         count: error.metadata?.count ?? 1
       }))
+    } else if (error.reason === 'OPENAI_BULK_TARGET_INVALID' && applyGPT63Persistent.value) {
+      appStore.showError(t('admin.accounts.bulkEdit.invalidGPT63Target', {
+        id: error.metadata?.account_id ?? '?'
+      }))
     } else if (error.reason === 'OPENAI_LONG_CONTEXT_PARENT_REQUIRED') {
       appStore.showError(t('admin.accounts.bulkEdit.longContextParentRequired'))
     } else {
@@ -2562,6 +2609,7 @@ watch(
       enableGroups.value = false
       enableOpenAIPassthrough.value = false
       enableOpenAIPassthroughModelFilter.value = false
+      gpt63Action.value = 'keep'
       enableOpenAIFlattenNamespaces.value = false
       enableOpenAILongContextBilling.value = false
       enableOpenAIIgnoreDefaultServiceTierDowngrade.value = false

@@ -696,6 +696,12 @@ export default {
       },
       bulkEdit: {
         title: '批量编辑账号',
+        // SEERCAT-CUSTOM(gpt63-persistent)
+        filteredInfo: '将更新符合筛选条件的全部账号（预览 {count} 个），包括其他页面的账号。未修改的设置保持不变。',
+        keepCurrent: '保持不变',
+        turnOn: '开启',
+        turnOff: '关闭',
+        invalidGPT63Target: '账号 #{id} 不符合所选设置的要求，本次未更新。请检查选中的账号，仅选择 OpenAI API Key 或 OAuth 账号，并排除影子账号。',
         selectionInfo: '已选择 {count} 个账号。只更新您勾选或填写的字段，未勾选的字段保持不变。',
         baseUrlPlaceholder: 'https://api.anthropic.com 或 https://api.openai.com',
         baseUrlNotice: '适用于 API Key 账号及 Grok OAuth 账号的转发端点，留空则不修改',

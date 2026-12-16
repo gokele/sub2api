@@ -15,6 +15,84 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+// SEERCAT-CUSTOM(gpt63-persistent): only patch the requested setting, including false.
+func TestGPT63PersistentBulkUpdate(t *testing.T) {
+	ids := []int64{11, 23}
+	for _, tc := range []struct {
+		name     string
+		filtered bool
+		enabled  bool
+	}{
+		{"enable selected", false, true},
+		{"disable filtered", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &accountRepoStubForBulkUpdate{
+				listData: []Account{{ID: 11}, {ID: 23}},
+				getByIDsAccounts: []*Account{
+					{ID: 11, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Extra: map[string]any{"openai_passthrough": true}},
+					{ID: 23, Platform: PlatformOpenAI, Type: AccountTypeAPIKey},
+				},
+			}
+			svc := &adminServiceImpl{accountRepo: repo}
+			input := &BulkUpdateAccountsInput{Extra: map[string]any{openAIGPT63PersistentCompatKey: tc.enabled}}
+			if tc.filtered {
+				input.Filters = &BulkUpdateAccountFilters{Platform: PlatformOpenAI}
+			} else {
+				input.AccountIDs = ids
+			}
+			result, err := svc.BulkUpdateAccounts(t.Context(), input)
+			require.NoError(t, err)
+			require.Equal(t, tc.filtered, repo.listCalled)
+			require.Equal(t, ids, result.SuccessIDs)
+			require.Equal(t, 1, repo.bulkUpdateCalls)
+			require.Equal(t, ids, repo.bulkUpdateIDs)
+			require.Equal(t, map[string]any{openAIGPT63PersistentCompatKey: tc.enabled}, repo.lastBulkUpdate.Extra)
+			require.Empty(t, repo.lastBulkUpdate.Credentials)
+		})
+	}
+}
+
+func TestGPT63PersistentBulkUpdateRejectsInvalidChangesBeforeWrite(t *testing.T) {
+	parentID := int64(11)
+	first := &Account{ID: parentID, Platform: PlatformOpenAI, Type: AccountTypeOAuth}
+	for _, tc := range []struct {
+		name   string
+		second *Account
+	}{
+		{"missing", nil},
+		{"other platform", &Account{ID: 23, Platform: PlatformAnthropic, Type: AccountTypeOAuth}},
+		{"setup token", &Account{ID: 23, Platform: PlatformOpenAI, Type: AccountTypeSetupToken}},
+		{"shadow", &Account{ID: 23, Platform: PlatformOpenAI, Type: AccountTypeOAuth, ParentAccountID: &parentID}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &accountRepoStubForBulkUpdate{
+				listData:         []Account{{ID: parentID}, {ID: 23}},
+				getByIDsAccounts: []*Account{first, tc.second},
+			}
+			svc := &adminServiceImpl{accountRepo: repo}
+			_, err := svc.BulkUpdateAccounts(t.Context(), &BulkUpdateAccountsInput{
+				Filters: &BulkUpdateAccountFilters{Platform: PlatformOpenAI},
+				Extra:   map[string]any{openAIGPT63PersistentCompatKey: false},
+				Status:  StatusDisabled,
+			})
+			requireApplicationErrorReason(t, err, "OPENAI_BULK_TARGET_INVALID")
+			require.ErrorContains(t, err, "account 23")
+			require.Zero(t, repo.bulkUpdateCalls)
+		})
+	}
+	for _, value := range []any{nil, 1, "false"} {
+		repo := &accountRepoStubForBulkUpdate{getByIDsAccounts: []*Account{first}}
+		svc := &adminServiceImpl{accountRepo: repo}
+		_, err := svc.BulkUpdateAccounts(t.Context(), &BulkUpdateAccountsInput{
+			AccountIDs: []int64{parentID},
+			Extra:      map[string]any{openAIGPT63PersistentCompatKey: value},
+		})
+		requireApplicationErrorReason(t, err, "OPENAI_GPT63_PERSISTENT_COMPAT_INVALID")
+		require.Zero(t, repo.bulkUpdateCalls)
+	}
+}
+
 // SEERCAT-CUSTOM(gpt63-persistent): isolate account, model, policy and request shapes.
 func TestGPT63PersistentAccountRewrite(t *testing.T) {
 	const model = "gpt-6.3-astra"

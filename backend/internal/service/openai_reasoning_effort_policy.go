@@ -723,7 +723,18 @@ func enforceOpenAIGPT63PersistentCeilingFromContext(ctx context.Context, account
 	if account == nil || account.Platform != PlatformOpenAI || openai.GPT63ModelID(upstreamModel) == "" {
 		return body, false, nil
 	}
-	maxEffort, overLimit := "", ""
+	maxEffort, overLimit := openAIGPT63PersistentLimits(ctx)
+	if strings.TrimSpace(maxEffort) == "" {
+		// SEERCAT-CUSTOM(gpt63-persistent): only unrestricted requests can
+		// reach the relay in Persistent mode. Explicit ceilings still win.
+		return rewriteGPT63PersistentForAccount(account, upstreamModel, body)
+	}
+	return applyReasoningEffortPolicy(body, upstreamModel, maxEffort, nil, overLimit, true)
+}
+
+// SEERCAT-CUSTOM(gpt63-persistent): the failure diagnostic must use the same
+// ceiling as the forwarder, including its fallback to a group in context.
+func openAIGPT63PersistentLimits(ctx context.Context) (maxEffort, overLimit string) {
 	if ctx != nil {
 		if policy, ok := ctx.Value(openAIReasoningEffortPolicyContextKey{}).(openAIReasoningEffortPolicy); ok {
 			maxEffort, overLimit = policy.maxEffort, policy.overLimit
@@ -732,12 +743,7 @@ func enforceOpenAIGPT63PersistentCeilingFromContext(ctx context.Context, account
 			maxEffort, overLimit = group.MaxReasoningEffort, group.MaxReasoningEffortOverLimit
 		}
 	}
-	if strings.TrimSpace(maxEffort) == "" {
-		// SEERCAT-CUSTOM(gpt63-persistent): only unrestricted requests can
-		// reach the relay in Persistent mode. Explicit ceilings still win.
-		return rewriteGPT63PersistentForAccount(account, upstreamModel, body)
-	}
-	return applyReasoningEffortPolicy(body, upstreamModel, maxEffort, nil, overLimit, true)
+	return maxEffort, overLimit
 }
 
 // ApplyOpenAIReasoningEffortPolicy is retained for OpenAI forwarding callers.

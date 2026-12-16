@@ -564,6 +564,12 @@ export default {
       },
       bulkEdit: {
         title: 'Bulk Edit Accounts',
+        // SEERCAT-CUSTOM(gpt63-persistent)
+        filteredInfo: 'Changes apply to all matching accounts ({count} in the preview), including other pages. Unchanged settings are preserved.',
+        keepCurrent: 'Keep unchanged',
+        turnOn: 'Turn on',
+        turnOff: 'Turn off',
+        invalidGPT63Target: 'Account #{id} does not support the selected settings. No changes were made. Check the selection and include only OpenAI API key or OAuth accounts, excluding shadow accounts.',
         selectionInfo:
           '{count} account(s) selected. Only checked or filled fields will be updated; others stay unchanged.',
         baseUrlPlaceholder: 'https://api.anthropic.com or https://api.openai.com',

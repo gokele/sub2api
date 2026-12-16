@@ -19,6 +19,8 @@ bash -n tools/seercat-package.sh
 (
   cd backend
   go test -mod=readonly -tags=unit ./internal/pkg/antigravity ./internal/pkg/geminicli
+  # SEERCAT-CUSTOM(gpt63-persistent) — keep the account flag in scheduler snapshots.
+  go test -mod=readonly -tags=unit ./internal/repository -run '^TestSchedulerCacheGPT63PersistentCompat$'
   go test -mod=readonly -tags=unit -count=1 ./internal/service -run '^Test(GPT63|UpdateService|[A-Za-z0-9_]*ReasoningEffort|WSPassthroughUsageMeta)'
 )
 (

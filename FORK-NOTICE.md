@@ -2,6 +2,28 @@
 
 本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.29](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.29)。上游提交为 [b0d971761](https://github.com/Wei-Shaw/sub2api/commit/b0d97176144fddc6e860a011bb43e10397650165)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
 
+## 2026-12-16 · v0.2.29-seerCat.2
+
+### 批量设置 GPT-6.3 Astra 持久推理兼容
+
+在「账号管理」筛选 OpenAI，再选择本次修改的范围。
+
+- 只改指定账号时，勾选账号，点击「批量编辑账号」。
+- 要改符合当前筛选条件的全部账号时，点击「批量更新」。这个入口也会包含其他页面的匹配账号，请核对预览数量。
+
+在「GPT-6.3 Astra 持久推理兼容」选择「开启」或「关闭」，再提交。默认「保持不变」。只有普通 OpenAI OAuth 和 API Key 账号支持该设置。遇到影子账号、其他不支持的类型或不存在的账号，服务端会在写入前拒绝这批修改。调度快照保留这个开关，更新后请等待缓存刷新，用新请求验证。已有 WebSocket 连接请重连。
+
+### 如何核对推理强度
+
+在「运维监控 → 错误详情 → 诊断载荷 → 上游事件」中查找 `gpt63_persistent`。适用于升级后 GPT-6.3 Astra 通过 HTTP 或 SSE 发往 Responses 接口的失败尝试。旧日志不会补录。
+
+- `enabled` 表示这次请求实际使用的账号是否开启兼容。若为 `false`，先核对事件中的账号 ID。
+- `effort` 是出站推理强度。`converted: true` 表示兼容开关执行过改写。如果客户端本来就传了 `persistent`，也可能看到 `effort: persistent` 和 `converted: false`。
+- `history_disabled: true` 表示历史配置中仍有已被后续配置覆盖的 `disabled`。判断本次请求应优先看 `effort`。若已发出 `persistent` 仍收到 `invalid_prompt`，请用该次的 `upstream_request_id` 向上游确认具体拒绝原因。
+- 有 `group_ceiling` 时，请核对「分组管理 → 推理强度上限」。分组降档或拒绝策略优先，`max` 也属于限制。
+
+诊断信息不包含提示词、请求正文或密钥。此版本不会自动重放已经输出内容的请求。
+
 ## 2026-12-16 · v0.2.29-seerCat.1
 
 ### 按账号兼容 GPT-6.3 Astra
@@ -33,4 +55,4 @@
 
 ## Maintenance
 
-This modified distribution is based on [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api). Changes dated 2026-12-16 add an opt-in per-account GPT-6.3 Astra compatibility switch, direct Linux amd64 updates to this repository and require runtime credentials for Gemini CLI and Antigravity OAuth. Original notices and licensing are retained. See [maintenance rules](AGENTS.md) before syncing a new upstream release.
+This modified distribution is based on [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api). Changes dated 2026-12-16 add an opt-in per-account GPT-6.3 Astra compatibility switch, direct Linux amd64 updates to this repository and require runtime credentials for Gemini CLI and Antigravity OAuth. Revision 2 adds bulk editing, scheduler snapshot support and diagnostics for failed Responses requests. Original notices and licensing are retained. See [maintenance rules](AGENTS.md) before syncing a new upstream release.

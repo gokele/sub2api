@@ -9,6 +9,7 @@ import (
 )
 
 type bulkOpenAISettings struct {
+	gpt63PersistentCompat             bool
 	longContextBilling                bool
 	ignoreDefaultServiceTierDowngrade bool
 	endpointCapabilities              bool
@@ -18,13 +19,22 @@ type bulkOpenAISettings struct {
 }
 
 func (s bulkOpenAISettings) any() bool {
-	return s.longContextBilling || s.ignoreDefaultServiceTierDowngrade || s.endpointCapabilities || s.responsesMode
+	return s.gpt63PersistentCompat || s.longContextBilling || s.ignoreDefaultServiceTierDowngrade || s.endpointCapabilities || s.responsesMode
 }
 
 func normalizeBulkOpenAISettings(input *BulkUpdateAccountsInput) (bulkOpenAISettings, error) {
 	var settings bulkOpenAISettings
 	if input == nil {
 		return settings, nil
+	}
+
+	// SEERCAT-CUSTOM(gpt63-persistent): explicit false is also a requested change.
+	if raw, exists := input.Extra[openAIGPT63PersistentCompatKey]; exists {
+		if _, ok := raw.(bool); !ok {
+			return settings, infraerrors.BadRequest("OPENAI_GPT63_PERSISTENT_COMPAT_INVALID",
+				openAIGPT63PersistentCompatKey+" must be a boolean")
+		}
+		settings.gpt63PersistentCompat = true
 	}
 
 	if _, exists := input.Extra[openAILongContextBillingEnabledKey]; exists {
@@ -177,6 +187,12 @@ func validateBulkOpenAISettingsTargets(
 		account, ok := targetsByID[accountID]
 		if !ok || account == nil {
 			return 0, invalidBulkOpenAITarget(accountID, "account does not exist")
+		}
+
+		// SEERCAT-CUSTOM(gpt63-persistent): validate every resolved account, including
+		// filtered rows beyond the preview, before applying the shared JSONB patch.
+		if settings.gpt63PersistentCompat && (account.IsShadow() || (!account.IsOpenAIOAuth() && !account.IsOpenAIApiKey())) {
+			return 0, invalidBulkOpenAITarget(accountID, "GPT-6.3 persistent compatibility requires a non-shadow OpenAI OAuth or API-key account")
 		}
 
 		if settings.longContextBilling {

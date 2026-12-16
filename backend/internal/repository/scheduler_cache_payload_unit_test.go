@@ -100,6 +100,46 @@ func TestSchedulerCacheAccountOmitsExpandedGroups(t *testing.T) {
 	}
 }
 
+// SEERCAT-CUSTOM(gpt63-persistent): exercise both snapshot creation and account refreshes.
+func TestSchedulerCacheGPT63PersistentCompat(t *testing.T) {
+	const key = "openai_gpt63_persistent_compat"
+	ctx := context.Background()
+	cache := newSchedulerCacheUnit(t)
+	bucket := service.SchedulerBucket{GroupID: 1, Platform: service.PlatformOpenAI, Mode: service.SchedulerModeSingle}
+	account := service.Account{
+		ID: 8844, Platform: service.PlatformOpenAI, Type: service.AccountTypeOAuth,
+		Extra:       map[string]any{key: true, "private_note": "not-for-snapshot"},
+		Credentials: map[string]any{"refresh_token": "fixture-refresh"},
+	}
+	token, err := cache.CaptureBucketWriteToken(ctx, bucket)
+	require.NoError(t, err)
+	require.NoError(t, cache.SetSnapshot(ctx, bucket, token, []service.Account{account}))
+
+	check := func(want map[string]any) {
+		t.Helper()
+		snapshot, hit, err := cache.GetSnapshot(ctx, bucket)
+		require.NoError(t, err)
+		require.True(t, hit)
+		require.Len(t, snapshot, 1)
+		require.Equal(t, want, snapshot[0].Extra)
+		require.NotContains(t, snapshot[0].Credentials, "refresh_token")
+		full, err := cache.GetAccount(ctx, account.ID)
+		require.NoError(t, err)
+		require.NotNil(t, full)
+		require.Equal(t, account.Extra, full.Extra)
+	}
+	check(map[string]any{key: true})
+	account.Extra[key] = false
+	require.NoError(t, cache.SetAccount(ctx, &account))
+	check(map[string]any{key: false})
+	delete(account.Extra, key)
+	require.NoError(t, cache.SetAccount(ctx, &account))
+	check(nil)
+	account.Extra[key] = map[string]any{"private": "not-for-snapshot"}
+	require.NoError(t, cache.SetAccount(ctx, &account))
+	check(nil)
+}
+
 func TestSchedulerCacheReadsLegacyExpandedGroups(t *testing.T) {
 	ctx := context.Background()
 	cache := newSchedulerCacheUnit(t)

@@ -259,12 +259,15 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 	if policyModel == "" {
 		policyModel = reqModel
 	}
+	// SEERCAT-CUSTOM(gpt63-persistent): use the same diagnostics as normal Responses.
+	persistentOps := gpt63PersistentAttempt{ctx: ctx, c: c, account: account}
 	if cappedBody, changed, ceilingErr := enforceOpenAIGPT63PersistentCeilingFromContext(ctx, account, policyModel, body); ceilingErr != nil {
 		if IsReasoningEffortPolicyDenied(ceilingErr) {
 			writeOpenAIReasoningEffortPolicyDeniedResponse(c, ceilingErr)
 		}
 		return nil, ceilingErr
 	} else if changed {
+		persistentOps.policyChanged = true
 		body = cappedBody
 		reasoningEffort = extractOpenAIReasoningEffortFromBody(body, policyModel, reqModel)
 	}
@@ -368,7 +371,9 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 	responseID := ""
 	imageCount := 0
 	var imageOutputSizes []string
+	defer persistentOps.finish()
 	for {
+		persistentOps.finish()
 		actualModel := strings.TrimSpace(gjson.GetBytes(body, "model").String())
 		if actualModel == "" {
 			actualModel = reqModel
@@ -383,6 +388,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		}
 
 		upstreamStart := time.Now()
+		persistentOps.start(upstreamReq, body)
 		resp, err = s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
 		if err != nil {

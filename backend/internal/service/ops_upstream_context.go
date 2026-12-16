@@ -502,6 +502,8 @@ type OpsUpstreamErrorEvent struct {
 	// Outcome
 	UpstreamStatusCode int    `json:"upstream_status_code,omitempty"`
 	UpstreamRequestID  string `json:"upstream_request_id,omitempty"`
+	// SEERCAT-CUSTOM(gpt63-persistent): credential-free, attempt-specific diagnostics.
+	GPT63Persistent *gpt63PersistentDiagnostics `json:"gpt63_persistent,omitempty"`
 
 	// UpstreamURL is the actual upstream URL that was called (host + path, query/fragment stripped).
 	// Helps debug 404/routing errors by showing which endpoint was targeted.

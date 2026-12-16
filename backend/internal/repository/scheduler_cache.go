@@ -1670,6 +1670,8 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 	if len(extra) == 0 {
 		return nil
 	}
+	// SEERCAT-CUSTOM(gpt63-persistent): keep the per-account switch in scheduling snapshots.
+	const gpt63PersistentCompatKey = "openai_gpt63_persistent_compat"
 	keys := []string{
 		// Anthropic shared-window and Fable-only threshold checks run on this
 		// projection. UpdateExtra refreshes both payloads without a bucket rebuild.
@@ -1720,6 +1722,7 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		"openai_oauth_passthrough",
 		// 透传账号显式开启按模型筛选后，候选过滤同样依赖本投影里的开关判定白名单。
 		"openai_passthrough_model_filter",
+		gpt63PersistentCompatKey,
 		// 生图尺寸档位在候选过滤阶段按本投影判定，裁掉后受限账号会接到不允许的档位。
 		service.AccountExtraOpenAIImageSizeTiers,
 		// ollama_cloud 空 mapping 的出站白名单必须进投影：候选过滤的
@@ -1761,6 +1764,11 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 	filtered := make(map[string]any)
 	for _, key := range keys {
 		if value, ok := extra[key]; ok && value != nil {
+			if key == gpt63PersistentCompatKey {
+				if _, ok := value.(bool); !ok {
+					continue
+				}
+			}
 			if key == service.UpstreamBillingProbeExtraKey {
 				filteredProbe := filterSchedulerUpstreamBillingProbe(value)
 				if filteredProbe == nil {
