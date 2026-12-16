@@ -264,6 +264,57 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     wrapper.unmount()
   })
 
+  // SEERCAT-CUSTOM(gpt63-persistent)
+  it('keeps GPT-6.3 compatibility off by default and resets it across platforms', async () => {
+    const selector = '[data-testid="openai-gpt63-persistent-compat"]'
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    expect(wrapper.get(selector).attributes('aria-checked')).toBe('false')
+    await wrapper.get(selector).trigger('click')
+    await selectButtonByText(wrapper, 'Kimi')
+    expect(wrapper.find(selector).exists()).toBe(false)
+    await selectButtonByText(wrapper, 'OpenAI')
+    await selectButtonByText(wrapper, 'API Key')
+    expect(wrapper.get(selector).attributes('aria-checked')).toBe('false')
+    await wrapper.get('[data-tour="account-form-name"]').setValue('default')
+    await wrapper.get('form input[type="password"]').setValue('synthetic-key')
+    await wrapper.get('#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0][0].extra).not.toHaveProperty('openai_gpt63_persistent_compat')
+    wrapper.unmount()
+  })
+
+  it('enables GPT-6.3 compatibility on a passthrough API key account', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    await selectButtonByText(wrapper, 'API Key')
+    await wrapper.get('[data-tour="account-form-name"]').setValue('relay')
+    await wrapper.get('form input[type="password"]').setValue('synthetic-key')
+    await wrapper.get('[data-testid="create-openai-passthrough-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="openai-gpt63-persistent-compat"]').trigger('click')
+    await wrapper.get('#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0][0].extra).toMatchObject({
+      openai_passthrough: true,
+      openai_gpt63_persistent_compat: true,
+    })
+    wrapper.unmount()
+  })
+
+  it('includes GPT-6.3 compatibility in an opted-in OAuth import without passthrough', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    await wrapper.get('[data-testid="openai-gpt63-persistent-compat"]').trigger('click')
+    await wrapper.get('[data-tour="account-form-name"]').setValue('Codex import')
+    await wrapper.get('#create-account-form').trigger('submit.prevent')
+    await wrapper.get('[data-testid="import-codex-session"]').trigger('click')
+    await flushPromises()
+    const { extra } = importCodexSessionMock.mock.calls[0][0]
+    expect(extra.openai_gpt63_persistent_compat).toBe(true)
+    expect(extra).not.toHaveProperty('openai_passthrough')
+    wrapper.unmount()
+  })
+
   it('can create a passthrough account with model filtering enabled', async () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')

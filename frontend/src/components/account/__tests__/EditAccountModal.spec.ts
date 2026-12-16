@@ -382,6 +382,40 @@ describe('EditAccountModal', () => {
     wrapper.unmount()
   })
 
+  // SEERCAT-CUSTOM(gpt63-persistent)
+  it.each(['apikey', 'oauth'])('toggles GPT-6.3 compatibility independently for %s', async (type) => {
+    const account = type === 'oauth' ? buildOpenAIOAuthParentAccount() : buildAccount()
+    account.extra = { openai_passthrough: true, retained_key: 'value' }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    const selector = '[data-testid="openai-gpt63-persistent-compat"]'
+    const wrapper = mountModal(account)
+    expect(wrapper.get(selector).attributes('aria-checked')).toBe('false')
+    await wrapper.get(selector).trigger('click')
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const enabled = updateAccountMock.mock.calls[0][1].extra
+    expect(enabled).toMatchObject({ ...account.extra, openai_gpt63_persistent_compat: true })
+
+    await wrapper.setProps({ account: { ...account, extra: enabled } })
+    expect(wrapper.get(selector).attributes('aria-checked')).toBe('true')
+    await wrapper.get(selector).trigger('click')
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const disabled = updateAccountMock.mock.calls[1][1].extra
+    expect(disabled).not.toHaveProperty('openai_gpt63_persistent_compat')
+    expect(disabled).toMatchObject(account.extra)
+    wrapper.unmount()
+  })
+
+  it('hides GPT-6.3 compatibility outside supported OpenAI accounts', async () => {
+    const wrapper = mountModal(buildOpenAISparkShadowAccount())
+    expect(wrapper.find('[data-testid="openai-gpt63-persistent-compat"]').exists()).toBe(false)
+    await wrapper.setProps({ account: buildVertexAccount() })
+    expect(wrapper.find('[data-testid="openai-gpt63-persistent-compat"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('loads the saved model filter and removes it when passthrough is disabled', async () => {
     const account = buildAccount()
     account.extra = { openai_passthrough: true, openai_passthrough_model_filter: true }

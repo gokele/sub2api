@@ -1146,6 +1146,12 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				upstreamPayload = listPayload
 			}
 		}
+		// SEERCAT-CUSTOM(gpt63-persistent): rewrite only the wire copy after
+		// policy and model resolution. Keep replay and usage data unchanged.
+		upstreamPayload, _, rewriteErr := rewriteGPT63PersistentForAccount(account, "", upstreamPayload)
+		if rewriteErr != nil {
+			return nil, wrapOpenAIWSIngressTurnError("normalize_input", rewriteErr, false)
+		}
 		if err := lease.WriteJSONWithContextTimeout(ctx, json.RawMessage(upstreamPayload), s.openAIWSWriteTimeout()); err != nil {
 			return nil, wrapOpenAIWSIngressTurnError(
 				"write_upstream",

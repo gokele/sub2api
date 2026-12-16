@@ -609,7 +609,12 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 	rejectedFieldRetryState := newOpenAIResponsesRejectedFieldRetryState(body)
 	var resp *http.Response
 	for {
-		upstreamReq, buildErr := buildUpstreamRequest(body)
+		// SEERCAT-CUSTOM(gpt63-persistent): apply to each outbound attempt only.
+		wireBody, _, rewriteErr := rewriteGPT63PersistentForAccount(account, actualModel, body)
+		if rewriteErr != nil {
+			return nil, fmt.Errorf("normalize http bridge reasoning effort: %w", rewriteErr)
+		}
+		upstreamReq, buildErr := buildUpstreamRequest(wireBody)
 		if buildErr != nil {
 			return nil, buildErr
 		}

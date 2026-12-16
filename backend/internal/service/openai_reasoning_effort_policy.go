@@ -733,7 +733,9 @@ func enforceOpenAIGPT63PersistentCeilingFromContext(ctx context.Context, account
 		}
 	}
 	if strings.TrimSpace(maxEffort) == "" {
-		return body, false, nil
+		// SEERCAT-CUSTOM(gpt63-persistent): only unrestricted requests can
+		// reach the relay in Persistent mode. Explicit ceilings still win.
+		return rewriteGPT63PersistentForAccount(account, upstreamModel, body)
 	}
 	return applyReasoningEffortPolicy(body, upstreamModel, maxEffort, nil, overLimit, true)
 }

@@ -675,6 +675,10 @@ export default {
         passthroughModelFilter: 'Filter passthrough accounts by model',
         passthroughModelFilterDesc:
           'Use the account model whitelist and mapping source names to select this account. Mapping targets do not rename passthrough requests. An empty list allows all models. Disabled by default.',
+        // SEERCAT-CUSTOM(gpt63-persistent)
+        gpt63PersistentCompat: 'GPT-6.3 Astra persistent reasoning compatibility',
+        gpt63PersistentCompatDesc:
+          'Enable only if the upstream requires persistent. Rewrites the reasoning effort from disabled to persistent for GPT-6.3 Astra only, including in passthrough mode. Group reasoning limits take precedence.',
         flattenNamespaces: 'Flatten Codex namespace tools (compatibility)',
         flattenNamespacesDesc:
           'Disabled by default: Codex namespace tool declarations are forwarded as-is on /responses, which is what the ChatGPT Codex backend expects. Enable only when this OAuth account is routed to a relay that rejects namespace tools — flattening renames them to namespace__tool, which breaks models that address collaboration tools as functions.<namespace>.<tool>. Compaction requests always flatten regardless of this switch.',
