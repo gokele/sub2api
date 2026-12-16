@@ -1,3 +1,6 @@
+<!-- SEERCAT-CUSTOM(fork-update) -->
+**SeerCat 版** · [Linux amd64 版](https://github.com/gokele/sub2api/releases/latest) · [変更点と更新手順](FORK-NOTICE.md)。[Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api) をベースにしています。以下の Docker イメージは上流版です。
+
 <div align="center">
 
 <img src="assets/logo.svg" alt="Sub2API Logo" width="128" />
@@ -237,7 +240,7 @@ GitHub Releases からビルド済みバイナリをダウンロードするワ�
 #### インストール手順
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash
+curl -sSL https://raw.githubusercontent.com/gokele/sub2api/main/deploy/install.sh | sudo bash
 ```
 
 スクリプトは以下を実行します:
@@ -287,7 +290,7 @@ sudo journalctl -u sub2api -f
 sudo systemctl restart sub2api
 
 # アンインストール
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
+curl -sSL https://raw.githubusercontent.com/gokele/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
 ```
 
 ---

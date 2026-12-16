@@ -1,0 +1,67 @@
+# SEERCAT-CUSTOM(fork-update) — publish a tested version explicitly from main.
+name: SeerCat Linux release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Exact version in backend/cmd/server/VERSION (no v prefix)'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: seercat-linux-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'gokele/sub2api' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check requested version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-seerCat\.[1-9][0-9]*$ ]]
+          test "$VERSION" = "$(cat backend/cmd/server/VERSION)"
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: bash tools/check-seercat.sh
+      - run: pnpm --dir frontend run build
+      - run: bash tools/seercat-package.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-amd64
+          path: dist/v${{ inputs.version }}/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-amd64
+      - name: Publish a stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          sha256sum -c checksums.txt
+          test "$GITHUB_SHA" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          gh release create "v$VERSION" "sub2api_${VERSION}_linux_amd64.tar.gz" checksums.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Sub2API v$VERSION" --generate-notes

@@ -8,7 +8,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-const updateCacheKey = "update:latest"
+// SEERCAT-CUSTOM(fork-update): never reuse a cached upstream release on migration.
+const updateCacheKey = "update:gokele/sub2api:latest"
 
 type updateCache struct {
 	rdb *redis.Client

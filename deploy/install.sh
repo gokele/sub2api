@@ -2,7 +2,7 @@
 #
 # Sub2API Installation Script
 # Sub2API 安装脚本
-# Usage: curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/gokele/sub2api/main/deploy/install.sh | bash
 #
 
 set -e
@@ -31,7 +31,9 @@ CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
 # Configuration
-GITHUB_REPO="Wei-Shaw/sub2api"
+# SEERCAT-CUSTOM(fork-update): use our published tags for installs and rollbacks.
+GITHUB_REPO="gokele/sub2api"
+RELEASE_VERSION_RE='[0-9]+\.[0-9]+\.[0-9]+(-seerCat\.[0-9]+)?'
 INSTALL_DIR="/opt/sub2api"
 SERVICE_NAME="sub2api"
 SERVICE_USER="sub2api"
@@ -151,7 +153,7 @@ declare -A MSG_ZH=(
     ["cmd_uninstall"]="卸载 Sub2API"
     ["cmd_install_version"]="安装/回退到指定版本"
     ["cmd_list_versions"]="列出可用版本"
-    ["opt_version"]="指定要安装的版本号 (例如: v1.0.0)"
+    ["opt_version"]="指定要安装的版本号 (例如: v0.2.29-seerCat.1)"
 
     # Server configuration
     ["server_config_title"]="服务器配置"
@@ -276,7 +278,7 @@ declare -A MSG_EN=(
     ["cmd_uninstall"]="Remove Sub2API"
     ["cmd_install_version"]="Install/rollback to a specific version"
     ["cmd_list_versions"]="List available versions"
-    ["opt_version"]="Specify version to install (e.g., v1.0.0)"
+    ["opt_version"]="Specify version to install (e.g., v0.2.29-seerCat.1)"
 
     # Server configuration
     ["server_config_title"]="Server Configuration"
@@ -473,6 +475,10 @@ check_dependencies() {
         missing+=("tar")
     fi
 
+    if ! command -v sha256sum &> /dev/null; then
+        missing+=("sha256sum")
+    fi
+
     if [ ${#missing[@]} -gt 0 ]; then
         print_error "$(msg 'missing_deps'): ${missing[*]}"
         print_info "$(msg 'install_deps_first')"
@@ -531,9 +537,9 @@ github_api_curl() {
 # Get latest release version
 get_latest_version() {
     print_info "$(msg 'fetching_version')"
-    LATEST_VERSION=$(github_api_curl -s --connect-timeout 10 --max-time 30 "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/')
+    LATEST_VERSION=$(github_api_curl -s --connect-timeout 10 --max-time 30 "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" 2>/dev/null | sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p')
 
-    if [ -z "$LATEST_VERSION" ]; then
+    if ! [[ "$LATEST_VERSION" =~ ^v${RELEASE_VERSION_RE}$ ]]; then
         print_error "$(msg 'failed_get_version')"
         print_info "Please check your network connection or try again later."
         exit 1
@@ -579,6 +585,10 @@ validate_version() {
     if [[ ! "$version" =~ ^v ]]; then
         version="v$version"
     fi
+    if ! [[ "$version" =~ ^v${RELEASE_VERSION_RE}$ ]]; then
+        print_error "$(msg 'opt_version')" >&2
+        exit 1
+    fi
 
     print_info "$(msg 'validating_version') $version" >&2
 
@@ -606,15 +616,21 @@ validate_version() {
 # Get current installed version
 get_current_version() {
     if [ -f "$INSTALL_DIR/sub2api" ]; then
-        # Use grep -E for better compatibility (works on macOS and Linux)
-        "$INSTALL_DIR/sub2api" --version 2>/dev/null | grep -oE 'v?[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "unknown"
+        # SEERCAT-CUSTOM(fork-update): --version may log to stderr. Keep the full revision.
+        local output
+        if output=$("$INSTALL_DIR/sub2api" --version 2>&1) &&
+            [[ "$output" =~ (^|[[:space:]])(v?${RELEASE_VERSION_RE})([[:space:]]|$) ]]; then
+            echo "${BASH_REMATCH[2]}"
+        else
+            echo "unknown"
+        fi
     else
         echo "not_installed"
     fi
 }
 
-# Download and extract
-download_and_extract() {
+# SEERCAT-CUSTOM(fork-update): verify and stage before stopping a running service.
+prepare_release() {
     local version_num=${LATEST_VERSION#v}
     local archive_name="sub2api_${version_num}_${OS}_${ARCH}.tar.gz"
     local download_url="https://github.com/${GITHUB_REPO}/releases/download/${LATEST_VERSION}/${archive_name}"
@@ -624,35 +640,40 @@ download_and_extract() {
 
     # Create temp directory
     TEMP_DIR=$(mktemp -d)
-    trap "rm -rf $TEMP_DIR" EXIT
+    trap 'rm -rf -- "$TEMP_DIR"' EXIT
 
     # Download archive
-    if ! curl -sL "$download_url" -o "$TEMP_DIR/$archive_name"; then
+    if ! curl -sL "$download_url" --fail -o "$TEMP_DIR/$archive_name"; then
         print_error "$(msg 'download_failed')"
         exit 1
     fi
 
     # Download and verify checksum
     print_info "$(msg 'verifying_checksum')"
-    if curl -sL "$checksum_url" -o "$TEMP_DIR/checksums.txt" 2>/dev/null; then
-        local expected_checksum=$(grep "$archive_name" "$TEMP_DIR/checksums.txt" | awk '{print $1}')
-        local actual_checksum=$(sha256sum "$TEMP_DIR/$archive_name" | awk '{print $1}')
-
-        if [ "$expected_checksum" != "$actual_checksum" ]; then
-            print_error "$(msg 'checksum_failed')"
-            print_error "Expected: $expected_checksum"
-            print_error "Actual: $actual_checksum"
-            exit 1
-        fi
-        print_success "$(msg 'checksum_verified')"
-    else
-        print_warning "$(msg 'checksum_not_found')"
+    if ! curl -sL "$checksum_url" --fail -o "$TEMP_DIR/checksums.txt"; then
+        print_error "$(msg 'checksum_not_found')"
+        exit 1
     fi
+    # Exactly one SHA-256 entry matching the bare archive name, with two spaces.
+    local expected_checksum
+    expected_checksum=$(awk -v name="$archive_name" 'substr($0, 65) == "  " name { print substr($0, 1, 64) }' "$TEMP_DIR/checksums.txt")
+    if ! [[ "$expected_checksum" =~ ^[[:xdigit:]]{64}$ ]] ||
+        ! (cd "$TEMP_DIR" && printf '%s  %s\n' "$expected_checksum" "$archive_name" | sha256sum -c - >/dev/null); then
+        print_error "$(msg 'checksum_failed')"
+        exit 1
+    fi
+    print_success "$(msg 'checksum_verified')"
 
     # Extract
     print_info "$(msg 'extracting')"
     tar -xzf "$TEMP_DIR/$archive_name" -C "$TEMP_DIR"
+    if [ ! -f "$TEMP_DIR/sub2api" ] || [ ! -s "$TEMP_DIR/sub2api" ] || [ -L "$TEMP_DIR/sub2api" ]; then
+        print_error "$(msg 'download_failed'): sub2api"
+        exit 1
+    fi
+}
 
+install_prepared_release() {
     # Create install directory
     mkdir -p "$INSTALL_DIR"
 
@@ -666,6 +687,11 @@ download_and_extract() {
     fi
 
     print_success "$(msg 'binary_installed') $INSTALL_DIR/sub2api"
+}
+
+download_and_extract() {
+    prepare_release
+    install_prepared_release
 }
 
 # Create system user
@@ -863,8 +889,14 @@ upgrade() {
     print_info "$(msg 'upgrading')"
 
     # Get current version
-    CURRENT_VERSION=$("$INSTALL_DIR/sub2api" --version 2>/dev/null | grep -oE 'v?[0-9]+\.[0-9]+\.[0-9]+' || echo "unknown")
+    CURRENT_VERSION=$(get_current_version)
     print_info "$(msg 'current_version'): $CURRENT_VERSION"
+    get_latest_version
+    if [ "${CURRENT_VERSION#v}" = "${LATEST_VERSION#v}" ]; then
+        print_warning "$(msg 'same_version')"
+        return
+    fi
+    prepare_release
 
     # Stop service
     if systemctl is-active --quiet sub2api; then
@@ -876,9 +908,7 @@ upgrade() {
     cp "$INSTALL_DIR/sub2api" "$INSTALL_DIR/sub2api.backup"
     print_info "$(msg 'backup_created'): $INSTALL_DIR/sub2api.backup"
 
-    # Download and install new version
-    get_latest_version
-    download_and_extract
+    install_prepared_release
 
     # Set permissions
     chown "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR/sub2api"
@@ -918,6 +948,9 @@ install_version() {
         exit 0
     fi
 
+    LATEST_VERSION="$target_version"
+    prepare_release
+
     # Stop service if running
     if systemctl is-active --quiet sub2api; then
         print_info "$(msg 'stopping_service')"
@@ -936,11 +969,7 @@ install_version() {
         print_info "$(msg 'backup_created'): $INSTALL_DIR/$backup_name"
     fi
 
-    # Set LATEST_VERSION to the target version for download_and_extract
-    LATEST_VERSION="$target_version"
-
-    # Download and install
-    download_and_extract
+    install_prepared_release
 
     # Set permissions
     chown "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR/sub2api"

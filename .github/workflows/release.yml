@@ -39,6 +39,8 @@ env:
 
 jobs:
   prepare:
+    # SEERCAT-CUSTOM(fork-update): this fork publishes Linux archives independently.
+    if: github.repository != 'gokele/sub2api'
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.plan.outputs.sha }}

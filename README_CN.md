@@ -1,3 +1,6 @@
+<!-- SEERCAT-CUSTOM(fork-update) -->
+**SeerCat 自维护版** · [下载 Linux amd64 安装包](https://github.com/gokele/sub2api/releases/latest) · [二开说明与更新规则](FORK-NOTICE.md)。基于 [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api)，下文的 Docker 镜像来自上游。
+
 <div align="center">
 
 <img src="assets/logo.svg" alt="Sub2API Logo" width="128" />
@@ -267,7 +270,7 @@ fast_mode = true
 #### 安装步骤
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash
+curl -sSL https://raw.githubusercontent.com/gokele/sub2api/main/deploy/install.sh | sudo bash
 ```
 
 脚本会自动：
@@ -317,7 +320,7 @@ sudo journalctl -u sub2api -f
 sudo systemctl restart sub2api
 
 # 卸载
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
+curl -sSL https://raw.githubusercontent.com/gokele/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
 ```
 
 ---

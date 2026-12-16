@@ -1,3 +1,6 @@
+<!-- SEERCAT-CUSTOM(fork-update) -->
+**SeerCat edition** · [Linux amd64 releases](https://github.com/gokele/sub2api/releases/latest) · [Changes and maintenance](FORK-NOTICE.md). Based on [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api). The Docker instructions below refer to upstream images.
+
 <div align="center">
 
 <img src="assets/logo.svg" alt="Sub2API Logo" width="128" />
@@ -241,7 +244,7 @@ One-click installation script that downloads pre-built binaries from GitHub Rele
 #### Installation Steps
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash
+curl -sSL https://raw.githubusercontent.com/gokele/sub2api/main/deploy/install.sh | sudo bash
 ```
 
 The script will:
@@ -291,7 +294,7 @@ sudo journalctl -u sub2api -f
 sudo systemctl restart sub2api
 
 # Uninstall
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
+curl -sSL https://raw.githubusercontent.com/gokele/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
 ```
 
 ---

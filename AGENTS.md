@@ -1,0 +1,40 @@
+# SeerCat 维护规则
+
+## 上游与历史
+
+- 本仓库只在用户要求同步时跟进 [Wei-Shaw/sub2api 的正式 Release](https://github.com/Wei-Shaw/sub2api/releases/latest)。核实 release 对应标签、提交和 VERSION，跳过草稿、预发布、main 未发布提交和独立 PR。未发布新版本时不要同步开发分支。
+- 自维护仓库为 `gokele/sub2api`，公开历史从本仓库的初始快照开始。只提交自有变更和上游正式版之间的文件差异。禁止把上游 commit 作为父提交合并进自有分支，禁止推送上游标签、镜像推送、强制推送或自动向上游提 PR。保留原项目许可证和署名。
+- 上游基线记录在 [FORK-NOTICE.md](FORK-NOTICE.md)。版本格式为 `上游三段版本-seerCat.修订号`。新上游版本从 1 开始，同一基线的额外发版递增修订号。VERSION 不带 v，Release 标签带 v。
+
+## 二开登记
+
+新增改动使用 `SEERCAT-CUSTOM(功能标识)` 注释并登记修改日期、用途、入口、验证方法。版本文件等不可加注释的纯数据文件记在这里。
+
+| 标识 | 需要复核的内容 |
+| --- | --- |
+| `oauth-env` | 检查 Gemini CLI、Antigravity 的授权与刷新流程、部署示例与后台提示。只从运行环境读取对应的 OAuth 客户端凭据。检查同步差异、测试和最终二进制中没有内置凭据。 |
+| `gpt63-persistent` | OpenAI 账号的 `extra.openai_gpt63_persistent_compat`，默认关闭。核对新增、编辑、中英文文案、HTTP、SSE、Chat、WebSocket 首帧和后续帧、透传与 HTTP 桥接。按实际出站模型判断，保留分组上限和拒绝策略。 |
+| `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、发行工作流和打包脚本。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
+
+## 同步操作
+
+1. 确认工作区干净，为本次同步创建本地 `codex/` 分支。记录旧版本和上一份可用的安装包。在独立临时仓库读取上次和这次的官方发布标签，核对旧提交与二开登记一致。
+2. 对两个官方源码树生成 `git diff --binary --full-index`，排除 `backend/cmd/server/VERSION` 并在自有分支应用差异。需要三方合并时仅把两棵树的对象取到本地临时引用，使用 `git apply --3way --index`。不要以覆盖整个目录的方式丢弃二开。
+3. 用 `git grep -n SEERCAT-CUSTOM` 和 `git diff --cached` 检查所有标记、字段、调用位置和冲突。若上游已有同类功能，先对照作用域、默认值和兼容性，补齐测试，再决定是否删除重复实现。
+4. 更新 VERSION 和 FORK-NOTICE.md 的基线、日期及变更记录。确认没有配置、密钥、依赖目录、二进制或测试日志进入暂存区。运行下面的检查后，以自有提交保存。推送前检查 `git rev-list --max-parents=0 HEAD` 只有一个自有根提交。
+
+## 测试与发布
+
+使用仓库 go.mod 要求的 Go、Node 24 及 pnpm 9。用本地模拟上游验证，避开生产客户请求。
+
+```bash
+pnpm --dir frontend install --frozen-lockfile
+bash tools/check-seercat.sh
+(cd backend && go test -mod=readonly -tags=unit ./...)
+pnpm --dir frontend run build
+git diff --check
+```
+
+经用户要求发布时，在自有 main 上运行 GitHub Actions 的 **SeerCat Linux release**，输入 VERSION 中的精确版本。也可在已提交的干净源码上完成前端构建后运行 `bash tools/seercat-package.sh` 并手动发布相同制品。两种途径选择其一。
+
+检查 `gokele/sub2api/releases/latest` 指向本次正式标签，确认 `sub2api_<版本>_linux_amd64.tar.gz` 和 `checksums.txt` 都可下载、校验通过，归档根目录包含嵌入前端的 `sub2api`。不要把带 `-seerCat.N` 的自有版本标成预发布。发布与生产安装分开进行。
