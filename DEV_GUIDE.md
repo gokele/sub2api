@@ -1,346 +1,96 @@
-# sub2api 项目开发指南
+<!-- SEERCAT-CUSTOM(fork-update) -->
+# SeerCat 开发与本地发布
 
-> 本文档记录项目环境配置、常见坑点和注意事项，供 Claude Code 和团队成员参考。
+[项目首页](README.md) · [维护规则](AGENTS.md) · [修改记录](FORK-NOTICE.md)
 
-## 一、项目基本信息
+仓库为 [gokele/sub2api](https://github.com/gokele/sub2api)。GitHub Actions 已停用。测试和打包在本地完成，正式版由维护者使用 GitHub CLI 上传。推送提交不会创建 Release，也不会部署到服务器。
 
-| 项目 | 说明 |
-|------|------|
-| **上游仓库** | Wei-Shaw/sub2api |
-| **Fork 仓库** | bayma888/sub2api-bmai |
-| **技术栈** | Go 后端 (Ent ORM + Gin) + Vue3 前端 (pnpm) |
-| **数据库** | PostgreSQL 16 + Redis |
-| **包管理** | 后端: go modules, 前端: **pnpm**（不是 npm） |
+## 准备环境
 
-## 二、本地环境配置
-
-### PostgreSQL 16 (Windows 服务)
-
-| 配置项 | 值 |
-|--------|-----|
-| 端口 | 5432 |
-| psql 路径 | `C:\Program Files\PostgreSQL\16\bin\psql.exe` |
-| pg_hba.conf | `C:\Program Files\PostgreSQL\16\data\pg_hba.conf` |
-| 数据库凭据 | user=`sub2api`, password=`sub2api`, dbname=`sub2api` |
-| 超级用户 | user=`postgres`, password=`postgres` |
-
-### Redis
-
-| 配置项 | 值 |
-|--------|-----|
-| 端口 | 6379 |
-| 密码 | 无 |
-
-### 开发工具
+- Go 版本以 [backend/go.mod](backend/go.mod) 为准。前端使用 Node.js 24 和 pnpm 9。
+- 准备 Git、Bash、Make、tar 和 SHA-256 校验工具。正式发布还需要有仓库写入权限的 GitHub CLI。
+- 首次获取源码可运行以下命令。已有本地仓库的维护者直接进入仓库根目录。
 
 ```bash
-# golangci-lint（CI 用 v2.13，本地建议装同一版以免版本差异带来的噪音）
-go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13
-
-# pnpm (前端包管理)
-npm install -g pnpm
+git clone https://github.com/gokele/sub2api.git
+cd sub2api
+pnpm --dir frontend install --frozen-lockfile
 ```
 
-## 三、CI/CD 流水线
+## 同步与版本号
 
-### GitHub Actions Workflows
+只跟进 [Wei-Shaw/sub2api 正式版](https://github.com/Wei-Shaw/sub2api/releases/latest)。按照[维护规则](AGENTS.md)对比两次正式发布的文件差异，把需要的变更应用到自有分支。保留原项目署名和许可证，复核所有 `SEERCAT-CUSTOM` 标记。
 
-| Workflow | 触发条件 | 检查内容 |
-|----------|----------|----------|
-| **backend-ci.yml** | push, pull_request | 单元测试 + 集成测试 + golangci-lint v2.13 |
-| **security-scan.yml** | push, pull_request, 每周一 | govulncheck + gosec + pnpm audit |
-| **release.yml** | tag `v*` | 构建发布（PR 不触发） |
+每次发布前同步以下三处。
 
-### CI 要求
+1. `backend/cmd/server/VERSION` 填写不带 `v` 的版本，例如 `0.2.29-seerCat.2`。相同基线递增修订号，新基线从 `.1` 开始。
+2. `FORK-NOTICE.md` 记录上游正式标签、提交、修改日期、影响范围和验证方法。
+3. 在 `docs/releases/` 新建与发布标签同名的 Markdown 文件，例如 [v0.2.29-seerCat.2.md](docs/releases/v0.2.29-seerCat.2.md)。首行以 `# ` 开头，包含中文标题和完整标签，第二行留空，之后是中文正文。说明用户能做什么、如何升级、哪些设置需要手动调整。附上本版源码、修改记录和许可证链接。
 
-- Go 版本必须是 **1.27.5**：三个 workflow 都用 `go-version-file: backend/go.mod` 取版本，随后硬断言 `go version | grep -q 'go1.27.5'`。升级 Go 时要同时改 `backend/go.mod`、`backend-ci.yml`（两处）、`release.yml`、`security-scan.yml` 里的这句断言，**以及三个 Dockerfile 里的 Go 构建镜像**（`Dockerfile` / `deploy/Dockerfile` 的 `ARG GOLANG_IMAGE`、`backend/Dockerfile` 的 `FROM golang:`）。前者漏了 CI 会在版本校验步骤直接失败；**后者漏了 CI 不会报，而是等到有人用这些 Dockerfile 构建时才失败**（`go.mod requires go >= X (running Y; GOTOOLCHAIN=local)`）。
-- 前端使用 `pnpm install --frozen-lockfile`，必须提交 `pnpm-lock.yaml`
+## 本地检查与构建
 
-### 本地测试命令
+从仓库根目录执行。先安装锁定版本的依赖，再对本次修改进行检查。
 
 ```bash
-# 后端单元测试
-cd backend && go test -tags=unit ./...
-
-# 后端集成测试
-cd backend && go test -tags=integration ./...
-
-# 代码质量检查
-cd backend && golangci-lint run ./...
-
-# 前端依赖安装（必须用 pnpm）
-cd frontend && pnpm install
+pnpm --dir frontend install --frozen-lockfile
+make test-frontend
+bash tools/check-seercat.sh
+(cd backend && go test -mod=readonly -tags=unit ./...)
+git diff --check
 ```
 
-## 四、常见坑点 & 解决方案
+涉及数据库、Redis 或迁移的改动，在隔离环境中补跑相关集成测试。不得使用生产凭据和客户请求。
 
-### 坑 1：pnpm-lock.yaml 必须同步提交
-
-**问题**：`package.json` 新增依赖后，CI 的 `pnpm install --frozen-lockfile` 失败。
-
-**原因**：上游 CI 使用 pnpm，lock 文件不同步会报错。
-
-**解决**：
-```bash
-cd frontend
-pnpm install  # 更新 pnpm-lock.yaml
-git add pnpm-lock.yaml
-git commit -m "chore: update pnpm-lock.yaml"
-```
-
----
-
-### 坑 2：npm 和 pnpm 的 node_modules 冲突
-
-**问题**：之前用 npm 装过 `node_modules`，pnpm install 报 `EPERM` 错误。
-
-**解决**：
-```bash
-cd frontend
-rm -rf node_modules  # 或 PowerShell: Remove-Item -Recurse -Force node_modules
-pnpm install
-```
-
----
-
-### 坑 3：PowerShell 中 bcrypt hash 的 `$` 被转义
-
-**问题**：bcrypt hash 格式如 `$2a$10$xxx...`，PowerShell 把 `$2a` 当变量解析，导致数据丢失。
-
-**解决**：将 SQL 写入文件，用 `psql -f` 执行：
-```bash
-# 错误示范（PowerShell 会吃掉 $）
-psql -c "INSERT INTO users ... VALUES ('$2a$10$...')"
-
-# 正确做法
-echo "INSERT INTO users ... VALUES ('\$2a\$10\$...')" > temp.sql
-psql -U sub2api -h 127.0.0.1 -d sub2api -f temp.sql
-```
-
----
-
-### 坑 4：psql 不支持中文路径
-
-**问题**：`psql -f "D:\中文路径\file.sql"` 报错找不到文件。
-
-**解决**：复制到纯英文路径再执行：
-```bash
-cp "D:\中文路径\file.sql" "C:\temp.sql"
-psql -f "C:\temp.sql"
-```
-
----
-
-### 坑 5：PostgreSQL 密码重置流程
-
-**场景**：忘记 PostgreSQL 密码。
-
-**步骤**：
-1. 修改 `C:\Program Files\PostgreSQL\16\data\pg_hba.conf`
-   ```
-   # 将 scram-sha-256 改为 trust
-   host    all    all    127.0.0.1/32    trust
-   ```
-2. 重启 PostgreSQL 服务
-   ```powershell
-   Restart-Service postgresql-x64-16
-   ```
-3. 无密码登录并重置
-   ```bash
-   psql -U postgres -h 127.0.0.1
-   ALTER USER sub2api WITH PASSWORD 'sub2api';
-   ALTER USER postgres WITH PASSWORD 'postgres';
-   ```
-4. 改回 `scram-sha-256` 并重启
-
----
-
-### 坑 6：Go interface 新增方法后 test stub 必须补全
-
-**问题**：给 interface 新增方法后，编译报错 `does not implement interface (missing method XXX)`。
-
-**原因**：所有测试文件中实现该 interface 的 stub/mock 都必须补上新方法。
-
-**解决**：
-```bash
-# 搜索所有实现该 interface 的 struct
-cd backend
-grep -r "type.*Stub.*struct" internal/
-grep -r "type.*Mock.*struct" internal/
-
-# 逐一补全新方法
-```
-
----
-
-### 坑 7：Windows 上 psql 连 localhost 的 IPv6 问题
-
-**问题**：psql 连 `localhost` 先尝试 IPv6 (::1)，可能报错后再回退 IPv4。
-
-**建议**：直接用 `127.0.0.1` 代替 `localhost`。
-
----
-
-### 坑 8：Windows 没有 make 命令
-
-**问题**：CI 里用 `make test-unit`，本地 Windows 没有 make。
-
-**解决**：直接用 Makefile 里的原始命令：
-```bash
-# 代替 make test-unit
-go test -tags=unit ./...
-
-# 代替 make test-integration
-go test -tags=integration ./...
-```
-
----
-
-### 坑 9：Ent Schema 修改后必须重新生成
-
-**问题**：修改 `ent/schema/*.go` 后，代码不生效。
-
-**解决**：
-```bash
-cd backend
-go generate ./ent  # 重新生成 ent 代码（json.RawMessage 字段会生成为同类型的 jsontext.Value，属预期）
-git add ent/       # 生成的文件也要提交
-```
-
----
-
-### 坑 10：前端测试看似正常，但后端调用失败（模型映射被批量误改）
-
-**典型现象**：
-- 前端按钮点测看起来正常；
-- 实际通过 API/客户端调用时返回 `Service temporarily unavailable` 或提示无可用账号；
-- 常见于 OpenAI 账号（例如 Codex 模型）在批量修改后突然不可用。
-
-**根因**：
-- OpenAI 账号编辑页默认不显式展示映射规则，容易让人误以为“没映射也没关系”；
-- 但在**批量修改同时选中不同平台账号**（OpenAI + Antigravity/Gemini）时，模型白名单/映射可能被跨平台策略覆盖；
-- 结果是 OpenAI 账号的关键模型映射丢失或被改坏，后端选不到可用账号。
-
-**修复方案（按优先级）**：
-1. **快速修复（推荐）**：在批量修改中补回正确的透传映射（例如 `gpt-5.3-codex -> gpt-5.3-codex-spark`）。
-2. **彻底重建**：删除并重新添加全部相关账号（最稳但成本高）。
-
-**关键经验**：
-- 如果某模型已被软件内置默认映射覆盖，通常不需要额外再加透传；
-- 但当上游模型更新快于本仓库默认映射时，**手动批量添加透传映射**是最简单、最低风险的临时兜底方案；
-- 批量操作前尽量按平台分组，不要混选不同平台账号。
-
----
-
-### 坑 11：PR 提交前检查清单
-
-提交 PR 前务必本地验证：
-
-- [ ] `go test -tags=unit ./...` 通过
-- [ ] `go test -tags=integration ./...` 通过
-- [ ] `golangci-lint run ./...` 无新增问题
-- [ ] `pnpm-lock.yaml` 已同步（如果改了 package.json）
-- [ ] 所有 test stub 补全新接口方法（如果改了 interface）
-- [ ] Ent 生成的代码已提交（如果改了 schema）
-
-## 五、常用命令速查
-
-### 数据库操作
+使用中文提交说明保存已检查的改动。确认准备发布的提交已推送到自有仓库的 `main`，工作区干净，再构建嵌入前端的 Linux amd64 程序。
 
 ```bash
-# 连接数据库
-psql -U sub2api -h 127.0.0.1 -d sub2api
-
-# 查看所有用户
-psql -U postgres -h 127.0.0.1 -c "\du"
-
-# 查看所有数据库
-psql -U postgres -h 127.0.0.1 -c "\l"
-
-# 执行 SQL 文件
-psql -U sub2api -h 127.0.0.1 -d sub2api -f migration.sql
+pnpm --dir frontend run build
+bash tools/seercat-package.sh
 ```
 
-### Git 操作
+输出目录为 `dist/v<版本>/`。压缩包内只有根目录下的 `sub2api`，`checksums.txt` 是独立附件。源代码和许可证通过发布页提供。
+
+## 发布正式版
+
+仅在确认要公开发布时执行。以下命令要求本地提交与远端 `main` 一致，已存在的标签不会重复发布。发布前请复核中文说明、版本号和本次打包结果。
 
 ```bash
-# 同步上游
-git fetch upstream
-git checkout main
-git merge upstream/main
-git push origin main
-
-# 创建功能分支
-git checkout -b feature/xxx
-
-# Rebase 到最新 main
-git fetch upstream
-git rebase upstream/main
+(
+  set -eu
+  repo=gokele/sub2api
+  version=$(tr -d '\r\n' < backend/cmd/server/VERSION)
+  tag="v$version"
+  notes="docs/releases/$tag.md"
+  out="dist/$tag"
+  archive="sub2api_${version}_linux_amd64.tar.gz"
+  commit=$(git rev-parse HEAD)
+  test -z "$(git status --porcelain)"
+  test "$commit" = "$(gh api "repos/$repo/commits/main" --jq .sha)"
+  tags=$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag")
+  test -z "$tags"
+  test -s "$notes"
+  title=$(sed -n '1s/^# //p' "$notes")
+  case "$title" in *"$tag"*) ;; *) exit 1 ;; esac
+  test -n "$(sed -n '3,$p' "$notes")"
+  (
+    cd "$out"
+    test "$(tar -tzf "$archive")" = sub2api
+    if command -v sha256sum >/dev/null; then
+      sha256sum -c checksums.txt
+    else
+      shasum -a 256 -c checksums.txt
+    fi
+  )
+  sed -n '3,$p' "$notes" | gh release create "$tag" \
+    "$out/$archive" "$out/checksums.txt" \
+    --repo "$repo" --target "$commit" --title "$title" --notes-file - --latest
+)
 ```
 
-### 前端操作
+发布后核对[最新正式版本](https://github.com/gokele/sub2api/releases/latest)，重新下载两个附件并校验。用前一版的更新客户端确认能发现新版本，再检查当前版不会重复提示升级。生产安装另行安排。
 
-```bash
-# 安装依赖（必须用 pnpm）
-cd frontend
-pnpm install
+仅调整文档或发布页文字时，保留已有标签、安装包和校验值。更新对应的中文版本说明文件后，只编辑 Release 标题和正文。
 
-# 开发服务器
-pnpm dev
+## 参考资料
 
-# 构建
-pnpm build
-```
-
-### 后端操作
-
-```bash
-# 运行服务器
-cd backend
-go run ./cmd/server/
-
-# 生成 Ent 代码
-go generate ./ent
-
-# 运行测试
-go test -tags=unit ./...
-go test -tags=integration ./...
-
-# Lint 检查
-golangci-lint run ./...
-```
-
-## 六、项目结构速览
-
-```
-sub2api-bmai/
-├── backend/
-│   ├── cmd/server/          # 主程序入口
-│   ├── ent/                 # Ent ORM 生成代码
-│   │   └── schema/          # 数据库 Schema 定义
-│   ├── internal/
-│   │   ├── handler/         # HTTP 处理器
-│   │   ├── service/         # 业务逻辑
-│   │   ├── repository/      # 数据访问层
-│   │   └── server/          # 服务器配置
-│   ├── migrations/          # 数据库迁移脚本
-│   └── config.yaml          # 配置文件
-├── frontend/
-│   ├── src/
-│   │   ├── api/             # API 调用
-│   │   ├── components/      # Vue 组件
-│   │   ├── views/           # 页面视图
-│   │   ├── types/           # TypeScript 类型
-│   │   └── i18n/            # 国际化
-│   ├── package.json         # 依赖配置
-│   └── pnpm-lock.yaml       # pnpm 锁文件（必须提交）
-└── .claude/
-    └── CLAUDE.md            # 本文档
-```
-
-## 七、参考资源
-
-- [上游仓库](https://github.com/Wei-Shaw/sub2api)
-- [Ent 文档](https://entgo.io/docs/getting-started)
-- [Vue3 文档](https://vuejs.org/)
-- [pnpm 文档](https://pnpm.io/)
+[上游开发笔记](https://github.com/Wei-Shaw/sub2api/blob/v0.2.29/DEV_GUIDE.md)保留了 Windows 本地环境、Ent 代码生成和测试桩等常见问题。涉及仓库地址、分支同步或发布的操作，以本页和本仓库维护规则为准。

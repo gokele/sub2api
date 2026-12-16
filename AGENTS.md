@@ -5,6 +5,7 @@
 - 本仓库只在用户要求同步时跟进 [Wei-Shaw/sub2api 的正式 Release](https://github.com/Wei-Shaw/sub2api/releases/latest)。核实 release 对应标签、提交和 VERSION，跳过草稿、预发布、main 未发布提交和独立 PR。未发布新版本时不要同步开发分支。
 - 自维护仓库为 `gokele/sub2api`，公开历史从本仓库的初始快照开始。只提交自有变更和上游正式版之间的文件差异。禁止把上游 commit 作为父提交合并进自有分支，禁止推送上游标签、镜像推送、强制推送或自动向上游提 PR。保留原项目许可证和署名。
 - 上游基线记录在 [FORK-NOTICE.md](FORK-NOTICE.md)。版本格式为 `上游三段版本-seerCat.修订号`。新上游版本从 1 开始，同一基线的额外发版递增修订号。VERSION 不带 v，Release 标签带 v。
+- 默认使用简体中文撰写 GitHub 首页、提交说明、发布标题和正文。保留英文、日文文档入口和原作者署名。同步时单独复核自有 README、部署指南、开发指南和中文发布说明，避免用上游的广告、镜像或发布链接覆盖本版入口。
 
 ## 二开登记
 
@@ -14,7 +15,7 @@
 | --- | --- |
 | `oauth-env` | 检查 Gemini CLI、Antigravity 的授权与刷新流程、部署示例与后台提示。只从运行环境读取对应的 OAuth 客户端凭据。检查同步差异、测试和最终二进制中没有内置凭据。 |
 | `gpt63-persistent` | OpenAI 账号的 `extra.openai_gpt63_persistent_compat`，默认关闭。核对新增、编辑、批量编辑（勾选、筛选全量、默认保持、混选拒绝）、调度快照、中英文文案、HTTP、SSE、Chat、WebSocket 首帧和后续帧、透传与 HTTP 桥接。按实际出站模型判断，保留分组上限和拒绝策略。失败事件的 `gpt63_persistent` 只能携带固定枚举和布尔值，禁止增加原始请求字段。 |
-| `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、发行工作流和打包脚本。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
+| `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
 
 ## 同步操作
 
@@ -25,16 +26,17 @@
 
 ## 测试与发布
 
-使用仓库 go.mod 要求的 Go、Node 24 及 pnpm 9。用本地模拟上游验证，避开生产客户请求。
+仓库已停用全部 GitHub Actions，不重新启用或触发工作流。测试、安全检查、构建和打包均在本地完成。使用仓库 go.mod 要求的 Go、Node 24 及 pnpm 9。用本地模拟上游验证，避开生产客户请求。
 
 ```bash
 pnpm --dir frontend install --frozen-lockfile
+make test-frontend
 bash tools/check-seercat.sh
 (cd backend && go test -mod=readonly -tags=unit ./...)
 pnpm --dir frontend run build
 git diff --check
 ```
 
-经用户要求发布时，在自有 main 上运行 GitHub Actions 的 **SeerCat Linux release**，输入 VERSION 中的精确版本。也可在已提交的干净源码上完成前端构建后运行 `bash tools/seercat-package.sh` 并手动发布相同制品。两种途径选择其一。
+经用户要求发布时，按[本地发版指南](DEV_GUIDE.md)执行。在已提交的干净源码上完成前端构建，运行 `bash tools/seercat-package.sh`，用 GitHub CLI 将本地制品上传到自有仓库。使用 `docs/releases/v<版本>.md` 的中文标题与正文，禁止自动生成英文发布说明。只改文档或发布文案时保持标签、版本号和安装包不变。
 
 检查 `gokele/sub2api/releases/latest` 指向本次正式标签，确认 `sub2api_<版本>_linux_amd64.tar.gz` 和独立附件 `checksums.txt` 都可下载、校验通过。`tar -tzf` 的输出必须只有一行 `sub2api`，即根目录下已嵌入前端的可执行文件。许可证、源码与说明通过发布页链接提供。不要把带 `-seerCat.N` 的自有版本标成预发布。发布与生产安装分开进行。

@@ -2,6 +2,10 @@
 
 本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.29](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.29)。上游提交为 [b0d971761](https://github.com/Wei-Shaw/sub2api/commit/b0d97176144fddc6e860a011bb43e10397650165)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
 
+## 2026-12-16 · 文档与发布方式
+
+GitHub 首页和发布说明使用简体中文。自维护版在本地测试、打包后上传到 [gokele/sub2api](https://github.com/gokele/sub2api/releases)，GitHub Actions 已停用。详见[本地发布指南](DEV_GUIDE.md)。本次文档调整保留既有版本号、安装包和校验值。
+
 ## 2026-12-16 · v0.2.29-seerCat.2
 
 ### 批量设置 GPT-6.3 Astra 持久推理兼容

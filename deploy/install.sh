@@ -744,7 +744,7 @@ install_service() {
     cat > /etc/systemd/system/sub2api.service << EOF
 [Unit]
 Description=Sub2API - AI API Gateway Platform
-Documentation=https://github.com/Wei-Shaw/sub2api
+Documentation=https://github.com/gokele/sub2api/blob/main/README_CN.md
 After=network.target postgresql.service redis.service
 Wants=postgresql.service redis.service
 

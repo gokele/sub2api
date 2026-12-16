@@ -133,6 +133,10 @@ deploy/docker-compose.override.yml
 .gocache/
 vite.config.js
 docs/*
+# SEERCAT-CUSTOM(fork-update) 中文发布说明
+!docs/releases/
+docs/releases/*
+!docs/releases/v*-seerCat.*.md
 !docs/agent-resource-safety.md
 !docs/moego-json-batching.md
 !docs/admin-api-keys.md

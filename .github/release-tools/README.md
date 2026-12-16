@@ -1,3 +1,6 @@
+<!-- SEERCAT-CUSTOM(fork-update) -->
+> **SeerCat 自维护版**已停用 GitHub Actions。以下内容是上游发布工具的参考资料。本版请按[本地发布指南](../../DEV_GUIDE.md)完成测试、打包和上传。
+
 # Release matrix
 
 The release workflow builds the frontend once, then runs each configured Go target on its own Linux runner. `CGO_ENABLED=0` permits cross-compilation. The target matrix is read from `.goreleaser.yaml`, including its exclusions; simple releases select Linux amd64 only.

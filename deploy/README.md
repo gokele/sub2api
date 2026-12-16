@@ -1,4 +1,13 @@
-# Sub2API Deployment Files
+<!-- SEERCAT-CUSTOM(fork-update) -->
+# SeerCat 自维护版部署资料
+
+**[中文部署与迁移指南](../README_CN.md) · [下载 Linux amd64 版](https://github.com/gokele/sub2api/releases/latest) · [配置示例](config.example.yaml)**
+
+SeerCat 由 [gokele/sub2api](https://github.com/gokele/sub2api) 发布。宝塔 Go 项目请按中文指南部署单文件程序，已运行的实例应先备份并保留原有数据目录。使用 systemd 的用户可查看下方的[二进制安装说明](#binary-installation)。
+
+下方容器章节保留了上游部署资料。Docker Compose、Apple container 及相应镜像指向上游版本。本仓库目前只发布 Linux amd64 二进制包。
+
+## Sub2API Deployment Files
 
 This directory contains files for deploying Sub2API on Linux servers and Apple-silicon Macs.
 
@@ -16,7 +25,7 @@ This directory contains files for deploying Sub2API on Linux servers and Apple-s
 |------|-------------|
 | `docker-compose.yml` | Docker Compose configuration (named volumes) |
 | `docker-compose.local.yml` | Docker Compose configuration (local directories, easy migration) |
-| `docker-deploy.sh` | **One-click Docker deployment script (recommended)** |
+| `docker-deploy.sh` | Docker deployment script for upstream images |
 | `apple-container.sh` | Native Apple `container` lifecycle script |
 | `APPLE_CONTAINER.md` | Apple `container` deployment and operations guide |
 | `.env.example` | Container environment variables template |
@@ -48,7 +57,7 @@ See [APPLE_CONTAINER.md](./APPLE_CONTAINER.md) for configuration, upgrades, pers
 
 ---
 
-## Docker Deployment (Recommended)
+## Docker Deployment (upstream images)
 
 ### Method 1: One-Click Deployment (Recommended)
 
@@ -404,14 +413,16 @@ For production servers using systemd.
 ### One-Line Installation
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/gokele/sub2api/main/deploy/install.sh -o install.sh
+# Review the script before running it on a new systemd host.
+sudo bash install.sh
 ```
 
 ### Manual Installation
 
-1. Download the latest release from [GitHub Releases](https://github.com/Wei-Shaw/sub2api/releases)
-2. Extract and copy the binary to `/opt/sub2api/`
-3. Copy `sub2api.service` to `/etc/systemd/system/`
+1. Download the Linux amd64 archive and `checksums.txt` from the same [SeerCat release](https://github.com/gokele/sub2api/releases/latest).
+2. Verify with `sha256sum -c checksums.txt`, then extract and copy the binary to `/opt/sub2api/`.
+3. Review the [service template](sub2api.service), ensure the service account and directories exist, and copy the unit to `/etc/systemd/system/`.
 4. Run:
    ```bash
    sudo systemctl daemon-reload
@@ -513,7 +524,7 @@ If you need to use AI Studio OAuth for Gemini accounts, add the OAuth client cre
 
 #### Application Configuration
 
-The main config file is at `/etc/sub2api/config.yaml` (created by Setup Wizard).
+The setup wizard writes `config.yaml` and `.installed` to `DATA_DIR` when set, otherwise to a writable `/app/data` or the process working directory. The supplied systemd unit uses `/opt/sub2api` as its working directory. Keep the original data directory when upgrading.
 
 ### Prerequisites
 
@@ -528,10 +539,9 @@ The main config file is at `/etc/sub2api/config.yaml` (created by Setup Wizard).
 /opt/sub2api/
 ├── sub2api              # Main binary
 ├── sub2api.backup       # Backup (after upgrade)
+├── config.yaml          # When the working directory is used for setup
+├── .installed           # Setup marker in the same directory
 └── data/                # Runtime data
-
-/etc/sub2api/
-└── config.yaml          # Configuration file
 ```
 
 ---
