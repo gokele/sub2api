@@ -6,6 +6,15 @@
 
 GitHub 首页和发布说明使用简体中文。自维护版在本地测试、打包后上传到 [gokele/sub2api](https://github.com/gokele/sub2api/releases)，GitHub Actions 已停用。详见[本地发布指南](DEV_GUIDE.md)。本次文档调整保留既有版本号、安装包和校验值。
 
+## 2026-12-16 · v0.2.29-seerCat.3
+
+### 首页和登录类页面换成“太空补给站”
+
+- 影响范围：默认首页、登录、注册、找回密码、重设密码，以及这几个页面之间的跳转动画。后台页面、接口、数据库和配置项没有变化。
+- 首页新增新手教程和常见问题。接口地址优先使用后台设置的 API 地址，没有设置时使用当前域名。后台隐藏 CCS 导入按钮时，教程里不显示 CC Switch。
+- 已设置自定义首页或精简首页的站点，首页保持原样。站点名、图标、副标题、文档链接、注册开关和模型广场开关仍按后台设置显示。
+- 验证：运行前端检查、`bash tools/check-seercat.sh` 和后端单元测试，用模拟接口检查电脑宽度和手机宽度。入口与复核项见[维护规则](AGENTS.md)中的 `ui-theme`。
+
 ## 2026-12-16 · v0.2.29-seerCat.2
 
 ### 批量设置 GPT-6.3 Astra 持久推理兼容
@@ -59,4 +68,4 @@ GitHub 首页和发布说明使用简体中文。自维护版在本地测试、�
 
 ## Maintenance
 
-This modified distribution is based on [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api). Changes dated 2026-12-16 add an opt-in per-account GPT-6.3 Astra compatibility switch, direct Linux amd64 updates to this repository and require runtime credentials for Gemini CLI and Antigravity OAuth. Revision 2 adds bulk editing, scheduler snapshot support and diagnostics for failed Responses requests. Original notices and licensing are retained. See [maintenance rules](AGENTS.md) before syncing a new upstream release.
+This modified distribution is based on [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api). Changes dated 2026-12-16 add an opt-in per-account GPT-6.3 Astra compatibility switch, direct Linux amd64 updates to this repository and require runtime credentials for Gemini CLI and Antigravity OAuth. Revision 2 adds bulk editing, scheduler snapshot support and diagnostics for failed Responses requests. Revision 3 redesigns the default home page and the sign-in pages. Original notices and licensing are retained. See [maintenance rules](AGENTS.md) before syncing a new upstream release.

@@ -1,5 +1,6 @@
 <template>
-  <AuthLayout>
+  <!-- SEERCAT-CUSTOM(ui-theme) -->
+  <AuthLayout :scene="isSubmitted ? 'mail' : 'rest'">
     <div class="space-y-6">
       <!-- Title -->
       <div class="text-center">

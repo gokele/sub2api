@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
+import { installStationTransition } from './router/stationTransition'
 import i18n, { initI18n } from './i18n'
 import { useAppStore } from '@/stores/app'
 import { updateFavicon } from '@/utils/branding'
@@ -52,6 +53,8 @@ async function bootstrap() {
 
   await initI18n()
 
+  // SEERCAT-CUSTOM(ui-theme): animated moves between the home page and the sign-in pages.
+  installStationTransition(router)
   app.use(router)
   app.use(i18n)
 

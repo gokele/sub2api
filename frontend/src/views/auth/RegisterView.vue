@@ -1,5 +1,6 @@
 <template>
-  <AuthLayout>
+  <!-- SEERCAT-CUSTOM(ui-theme) -->
+  <AuthLayout wide scene="wave">
     <div class="space-y-6">
       <!-- Title -->
       <div class="text-center">
@@ -27,7 +28,7 @@
       </div>
 
       <!-- Registration Form -->
-      <form v-else @submit.prevent="handleRegister" class="space-y-5">
+      <form v-else @submit.prevent="handleRegister" class="station-fields">
         <!-- Email Input -->
         <div>
           <label for="email" class="input-label">
@@ -53,7 +54,7 @@
         </div>
 
         <!-- Password Input -->
-        <div>
+        <div class="station-half">
           <label for="password" class="input-label">
             {{ t('auth.passwordLabel') }}
           </label>
@@ -88,7 +89,7 @@
         </div>
 
         <!-- Confirm Password Input -->
-        <div>
+        <div class="station-half">
           <label for="confirmPassword" class="input-label">
             {{ t('auth.confirmPassword') }}
           </label>
@@ -120,7 +121,7 @@
         </div>
 
         <!-- Invitation Code Input (Required when enabled) -->
-        <div v-if="invitationCodeEnabled">
+        <div v-if="invitationCodeEnabled" class="station-half">
           <label for="invitation_code" class="input-label">
             {{ t('auth.invitationCodeLabel') }}
           </label>
@@ -167,7 +168,7 @@
         </div>
 
         <!-- Affiliate Invitation Code Input (Optional) -->
-        <div v-else-if="affiliateEnabled" data-testid="affiliate-invitation-field">
+        <div v-else-if="affiliateEnabled" class="station-half" data-testid="affiliate-invitation-field">
           <label for="affiliate_code" class="input-label">
             {{ t('auth.invitationCodeLabel') }}
             <span class="ml-1 text-xs font-normal text-gray-400 dark:text-dark-500">({{ t('common.optional') }})</span>
@@ -188,7 +189,7 @@
         </div>
 
         <!-- Promo Code Input (Optional) -->
-        <div v-if="promoCodeEnabled">
+        <div v-if="promoCodeEnabled" class="station-half">
           <label for="promo_code" class="input-label">
             {{ t('auth.promoCodeLabel') }}
             <span class="ml-1 text-xs font-normal text-gray-400 dark:text-dark-500">({{ t('common.optional') }})</span>
@@ -304,7 +305,7 @@
 
       </form>
 
-      <div v-if="showOAuthLogin" class="space-y-3 pt-1">
+      <div v-if="showOAuthLogin" class="station-providers pt-1">
         <div class="flex items-center gap-3">
           <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
           <span class="text-xs text-gray-500 dark:text-dark-400">
@@ -349,6 +350,11 @@
       </div>
     </div>
 
+    <!-- SEERCAT-CUSTOM(ui-theme) -->
+    <template #stub>
+      <StationTicket :email="formData.email" :stamped="boarded" />
+    </template>
+
     <!-- Footer -->
     <template #footer>
       <p class="text-gray-500 dark:text-dark-400">
@@ -369,6 +375,7 @@ import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
+import StationTicket from '@/components/station/StationTicket.vue' // SEERCAT-CUSTOM(ui-theme)
 import LinuxDoOAuthSection from '@/components/auth/LinuxDoOAuthSection.vue'
 import OidcOAuthSection from '@/components/auth/OidcOAuthSection.vue'
 import WechatOAuthSection from '@/components/auth/WechatOAuthSection.vue'
@@ -416,6 +423,7 @@ const isLoading = ref<boolean>(false)
 const settingsLoaded = ref<boolean>(false)
 const errorMessage = ref<string>('')
 const showPassword = ref<boolean>(false)
+const boarded = ref<boolean>(false) // SEERCAT-CUSTOM(ui-theme)
 const showConfirmPassword = ref<boolean>(false)
 const confirmPassword = ref('')
 
@@ -1091,6 +1099,12 @@ async function handleRegister(): Promise<void> {
 
     // Show success toast
     appStore.showSuccess(t('auth.accountCreatedSuccess', { siteName: siteName.value }))
+
+    // SEERCAT-CUSTOM(ui-theme): let the stamp land before leaving, unless motion is reduced.
+    boarded.value = true
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+    }
 
     // Redirect to dashboard
     await router.push('/dashboard')

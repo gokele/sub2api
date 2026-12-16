@@ -1,0 +1,101 @@
+/* SEERCAT-CUSTOM(ui-theme): palette for the home page and sign-in pages. The console is unaffected. */
+:root {
+  --station-round: 'Yuanti SC', 'YouYuan', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --station-orange: #ff7a00;
+  --station-glow: #ffb56b;
+}
+
+.station-auth h2, .station-auth h1 { font-family: var(--station-round); }
+.dark .station-auth .body { background: #1b1a20; }
+.dark .station-auth .btn-secondary { border-color: #3a3742; background: #26242d; }
+.dark .station-auth .btn-secondary:hover { background: #302d38; }
+.station-auth .body > * > .text-center:first-child { text-align: left; }
+.station-auth .body h2.text-2xl { font-size: 28px; line-height: 1.3; }
+.station-auth .body h2 + p { margin-top: 4px; }
+
+.station-theme .btn-primary {
+  border-radius: 999px;
+  background: linear-gradient(#ff9a36, #ff7200);
+  box-shadow: inset 0 1px 0 #ffd2a0, 0 5px 16px #ff7a0040;
+  color: #231205;
+  font-weight: 700;
+}
+.station-theme .btn-primary:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffd2a0, 0 8px 24px #ff7a0070; }
+.station-theme .btn-primary .text-white { color: inherit; }
+.station-auth .btn-primary.w-full { min-height: 48px; font-size: 16px; }
+.station-theme .btn:focus-visible,
+.station-auth a:focus-visible,
+.station-auth button:focus-visible { outline: 2px solid var(--station-orange); outline-offset: 2px; }
+.station-theme .btn:focus { --tw-ring-color: #ff7a0055; }
+.station-auth .btn:focus { --tw-ring-offset-width: 0px; }
+
+.station-auth .input { min-height: 46px; border-color: #cbc8d0; font-size: 16px; }
+.station-auth .input::placeholder { color: #75717c; }
+.dark .station-auth .input { border-color: #4a4653; background: #121117; }
+.dark .station-auth .input::placeholder { color: #9b96a4; }
+.station-theme .input:focus { border-color: var(--station-orange); --tw-ring-color: #ff7a0030; }
+.station-auth .input.input-error, .station-auth .input.border-red-500 { border-color: #d23b3b; }
+.station-auth .input.border-green-500 { border-color: #22a55b; }
+
+.station-theme .text-primary-600, .station-theme .hover\:text-primary-500:hover { color: #b34700; }
+.dark .station-theme .text-primary-600, .dark .station-theme .hover\:text-primary-500:hover { color: var(--station-glow); }
+.station-theme input[type='checkbox'] { accent-color: var(--station-orange); color: var(--station-orange); }
+
+/* Providers share rows; a lone button fills its row. */
+.station-auth .station-providers { display: flex; flex-wrap: wrap; gap: 8px; }
+.station-auth .station-providers > * { margin: 0; }
+.station-auth .station-providers > div:first-child { flex: 1 0 100%; }
+.station-auth .station-providers > div:not(:first-child),
+.station-auth .station-providers > div:not(:first-child) > div { display: contents; }
+.station-auth .station-providers .btn { flex: 1 1 calc(50% - 4px); width: auto; height: 46px; margin: 0; padding-inline: 10px; white-space: nowrap; }
+
+.station-auth .station-fields { display: flex; flex-wrap: wrap; gap: 16px 18px; }
+.station-auth .station-fields > * { flex: 1 1 100%; min-width: 0; }
+.station-auth .station-fields > .station-half { flex-basis: calc(50% - 9px); }
+@media (max-width: 820px) {
+  .station-auth .station-fields > .station-half { flex-basis: 100%; }
+}
+
+/* The global selection colour is made for light pages and hides text on the dark scene. */
+.station-home ::selection, .station-auth ::selection { background: #ff9a36; color: #231205; text-shadow: none; }
+
+/* Moves between the home page and the sign-in pages (router/stationTransition.ts). */
+.station-moved .station-home .art, .station-moved .station-home .dock, .station-moved .station-auth .station-card,
+.station-moved .station-home .say > *, .station-moved .station-home .say h1 > * { animation: none; }
+.station-move { background: #0d0d12; }
+.station-move .station-home .art, .station-move .station-home .art-mobile { view-transition-name: station-shop; }
+.station-move .station-auth .scene { view-transition-name: station-scene; }
+.station-move .station-home .say { view-transition-name: station-say; }
+.station-move .station-home .dock { view-transition-name: station-dock; }
+.station-move .station-home .top, .station-move .station-auth .top { view-transition-name: station-top; }
+.station-move .station-auth .station-card { view-transition-name: station-card; }
+.station-move::view-transition { background: #0d0d12; }
+.station-move::view-transition-group(*) { animation-duration: 0.75s; animation-timing-function: cubic-bezier(0.4, 0, 0.15, 1); }
+.station-move::view-transition-group(station-say), .station-move::view-transition-group(station-dock),
+.station-move::view-transition-group(station-card) { z-index: 2; }
+.station-move::view-transition-group(station-top) { z-index: 3; }
+.station-move::view-transition-old(*), .station-move::view-transition-new(*) { animation-duration: 0.45s; }
+
+/* Both shops follow the same camera; the new one fades in on top of the old one. */
+.station-move::view-transition-old(station-shop), .station-move::view-transition-new(station-shop) { transform-origin: 69.8% 42.7%; }
+.station-move::view-transition-old(station-scene), .station-move::view-transition-new(station-scene) { transform-origin: 50.3% 23.3%; }
+@media (max-width: 900px) {
+  .station-move::view-transition-old(station-shop), .station-move::view-transition-new(station-shop) { transform-origin: 51.7% 65.6%; }
+}
+.station-move::view-transition-old(station-shop):only-child,
+.station-move::view-transition-old(station-scene):only-child { animation: station-camera-out 0.75s both cubic-bezier(0.4, 0, 0.15, 1); -webkit-mask: linear-gradient(#000 78%, transparent); mask: linear-gradient(#000 78%, transparent); }
+.station-move::view-transition-new(station-shop):only-child,
+.station-move::view-transition-new(station-scene):only-child { animation: station-camera-in 0.75s both cubic-bezier(0.4, 0, 0.15, 1), station-appear 0.5s 0.1s both linear; }
+@keyframes station-camera-out { to { transform: translate(var(--shop-x), var(--shop-y)) scale(var(--shop-zoom)); } }
+@keyframes station-camera-in { from { transform: translate(calc(var(--shop-x) * -1), calc(var(--shop-y) * -1)) scale(calc(1 / var(--shop-zoom))); } }
+@keyframes station-appear { from { opacity: 0; } }
+
+.station-move::view-transition-old(station-say):only-child { animation: station-leave-left 0.3s both ease-in; }
+.station-move::view-transition-new(station-say):only-child { animation: station-leave-left 0.6s 0.25s both reverse ease-in; }
+.station-move::view-transition-old(station-dock):only-child { animation: station-leave-down 0.25s both ease-in; }
+.station-move::view-transition-new(station-dock):only-child { animation: station-leave-down 0.6s 0.35s both reverse ease-in; }
+.station-move::view-transition-old(station-card):only-child { animation: station-leave-down 0.25s both ease-in; }
+.station-move::view-transition-new(station-card):only-child { animation: station-leave-down 0.6s 0.3s both reverse ease-in; }
+.station-move::view-transition-old(station-card), .station-move::view-transition-new(station-card) { height: 100%; object-fit: cover; object-position: 0 0; }
+@keyframes station-leave-left { to { opacity: 0; transform: translateX(-70px); } }
+@keyframes station-leave-down { to { opacity: 0; transform: translateY(90px); } }
