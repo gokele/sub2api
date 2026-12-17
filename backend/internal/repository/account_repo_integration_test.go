@@ -1741,6 +1741,36 @@ func (s *AccountRepoSuite) TestBulkUpdate_MergeExtra() {
 	s.Require().Equal("new_val", got.Extra["new_key"])
 }
 
+// SEERCAT-CUSTOM(gpt63-persistent): inheriting video settings must preserve the account's effort override.
+func (s *AccountRepoSuite) TestBulkUpdate_GPT63AndVideoOverrides() {
+	const compat = "openai_gpt63_persistent_compat"
+	const video = service.CodexVideoReadBridgeExtraKey
+	const legacy = service.CodexVideoReadBridgeLegacyExtraKey
+	a := mustCreateAccount(s.T(), s.client, &service.Account{
+		Name: "bulk-compat-video", Platform: service.PlatformOpenAI, Type: service.AccountTypeOAuth,
+		Extra: map[string]any{legacy: true, "openai": map[string]any{video: true, "keep": true}},
+	})
+	update := func(extra map[string]any) map[string]any {
+		s.T().Helper()
+		affected, err := s.repo.BulkUpdate(s.ctx, []int64{a.ID}, service.AccountBulkUpdate{Extra: extra})
+		s.Require().NoError(err)
+		s.Require().EqualValues(1, affected)
+		got, err := s.repo.GetByID(s.ctx, a.ID)
+		s.Require().NoError(err)
+		return got.Extra
+	}
+	extra := update(map[string]any{compat: true, video: false, legacy: nil})
+	s.Require().Equal(true, extra[compat])
+	s.Require().Equal(false, extra[video])
+	s.Require().NotContains(extra, legacy)
+	s.Require().Equal(map[string]any{"keep": true}, extra["openai"])
+
+	extra = update(map[string]any{video: nil, legacy: nil})
+	s.Require().NotContains(extra, video)
+	s.Require().NotContains(extra, legacy)
+	s.Require().Equal(true, extra[compat])
+}
+
 func (s *AccountRepoSuite) TestBulkUpdate_EmptyIDs() {
 	affected, err := s.repo.BulkUpdate(s.ctx, []int64{}, service.AccountBulkUpdate{})
 	s.Require().NoError(err)

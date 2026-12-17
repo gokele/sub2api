@@ -132,7 +132,19 @@ func TestSchedulerCacheGPT63PersistentCompat(t *testing.T) {
 	account.Extra[key] = false
 	require.NoError(t, cache.SetAccount(ctx, &account))
 	check(map[string]any{key: false})
+
+	// SEERCAT-CUSTOM(gpt63-persistent): the two account overrides must survive independent refreshes.
+	const video = service.CodexVideoReadBridgeExtraKey
+	account.Extra[video] = true
+	require.NoError(t, cache.SetAccount(ctx, &account))
+	check(map[string]any{key: false, video: true})
+	account.Extra[key], account.Extra[video] = true, false
+	require.NoError(t, cache.SetAccount(ctx, &account))
+	check(map[string]any{key: true, video: false})
 	delete(account.Extra, key)
+	require.NoError(t, cache.SetAccount(ctx, &account))
+	check(map[string]any{video: false})
+	delete(account.Extra, video)
 	require.NoError(t, cache.SetAccount(ctx, &account))
 	check(nil)
 	account.Extra[key] = map[string]any{"private": "not-for-snapshot"}

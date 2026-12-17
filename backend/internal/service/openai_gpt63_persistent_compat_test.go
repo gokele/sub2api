@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -156,6 +157,38 @@ func TestGPT63PersistentOnlyActiveFields(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, changed)
 		require.Equal(t, `{"reasoning_effort":"persistent"}`, string(chat))
+	}
+}
+
+// SEERCAT-CUSTOM(gpt63-persistent): converted turns have no fixed effort.
+func TestGPT63PersistentForwardedUsage(t *testing.T) {
+	const astra = "gpt-6.3-astra"
+	account := rawChatCompletionsTestAccount()
+	account.Extra = map[string]any{openAIGPT63PersistentCompatKey: true}
+	body := []byte(`{"reasoning":{"effort":"low"},"input":[
+		{"type":"configuration_update","reasoning":{"effort":"high"}},
+		{"type":"configuration_update","reasoning":{"effort":"disabled"}},
+		{"type":"configuration_update","reasoning":{"effort":"unknown"}}
+	]}`)
+	wire, changed, err := rewriteGPT63PersistentForAccount(account, astra, body)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.Equal(t, "persistent", gjson.GetBytes(wire, "input.1.reasoning.effort").Str)
+	var parsed map[string]any
+	require.NoError(t, json.Unmarshal(wire, &parsed))
+	high := "high"
+	for _, tc := range []struct {
+		upstream, requested string
+		want                *string
+	}{
+		{astra, "public", nil},
+		{"gpt-6.2-astra", astra, &high},
+	} {
+		t.Run(tc.upstream, func(t *testing.T) {
+			require.Equal(t, tc.want, extractOpenAIReasoningEffortFromView(newOpenAIRequestView(wire), tc.upstream, tc.requested))
+			require.Equal(t, tc.want, extractOpenAIReasoningEffortFromBody(wire, tc.upstream, tc.requested))
+			require.Equal(t, tc.want, extractOpenAIReasoningEffort(parsed, tc.upstream, tc.requested))
+		})
 	}
 }
 

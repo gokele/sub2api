@@ -1,6 +1,16 @@
 # Sub2API · SeerCat 自维护版
 
-本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.29](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.29)。上游提交为 [b0d971761](https://github.com/Wei-Shaw/sub2api/commit/b0d97176144fddc6e860a011bb43e10397650165)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30)。上游提交为 [bbdd6de93](https://github.com/Wei-Shaw/sub2api/commit/bbdd6de93857a7c3c1a678488f9a963ba4406896)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+
+<!-- SEERCAT-CUSTOM(fork-update) -->
+## 2026-12-17 · v0.2.30-seerCat.1
+
+从上游正式版 `v0.2.29`（`b0d971761`）同步到 `v0.2.30`（`bbdd6de93`）。上一份 Linux amd64 单文件包为 [v0.2.29-seerCat.3](https://github.com/gokele/sub2api/releases/tag/v0.2.29-seerCat.3)。本次没有新增数据库迁移。新功能、默认值和升级注意事项见[本版说明](docs/releases/v0.2.30-seerCat.1.md)。
+
+- **推理档位记录**。GPT-6.3 当前轮转换为 `persistent` 时，用量记录不再回退到历史或顶层固定档位。分组上限与拒绝规则沿用原策略，账号兼容开关默认关闭。
+- **账号与调度**。批量编辑和调度缓存分别保留 GPT-6.3 兼容开关与 Codex 视频读取设置。把视频设置恢复为继承时，保留原有兼容开关。
+- **首页与更新**。保留“太空补给站”首页和登录页，中英文新手教程补充了组合分组导入 CC Switch 时的客户端选择。继续使用本仓库更新源和环境变量提供的 OAuth 凭据。
+- **验证方法**。运行 [维护规则](AGENTS.md) 中的检查和完整前端测试。在隔离的 PostgreSQL 和 Redis 中运行账号批量更新与调度快照集成测试。发布后用前一版和当前版的检查更新逻辑核对 GitHub 正式版及安装包。
 
 ## 2026-12-16 · 文档与发布方式
 

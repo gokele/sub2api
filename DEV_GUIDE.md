@@ -23,9 +23,9 @@ pnpm --dir frontend install --frozen-lockfile
 
 每次发布前同步以下三处。
 
-1. `backend/cmd/server/VERSION` 填写不带 `v` 的版本，例如 `0.2.29-seerCat.2`。相同基线递增修订号，新基线从 `.1` 开始。
+1. `backend/cmd/server/VERSION` 填写不带 `v` 的版本，例如 `0.2.30-seerCat.1`。相同基线递增修订号，新基线从 `.1` 开始。
 2. `FORK-NOTICE.md` 记录上游正式标签、提交、修改日期、影响范围和验证方法。
-3. 在 `docs/releases/` 新建与发布标签同名的 Markdown 文件，例如 [v0.2.29-seerCat.2.md](docs/releases/v0.2.29-seerCat.2.md)。首行以 `# ` 开头，包含中文标题和完整标签，第二行留空，之后是中文正文。说明用户能做什么、如何升级、哪些设置需要手动调整。附上本版源码、修改记录和许可证链接。
+3. 在 `docs/releases/` 新建与发布标签同名的 Markdown 文件，例如 [v0.2.30-seerCat.1.md](docs/releases/v0.2.30-seerCat.1.md)。首行以 `# ` 开头，包含中文标题和完整标签，第二行留空，之后是中文正文。说明用户能做什么、如何升级、哪些设置需要手动调整。附上本版源码、修改记录和许可证链接。
 
 ## 本地检查与构建
 
@@ -93,4 +93,4 @@ bash tools/seercat-package.sh
 
 ## 参考资料
 
-[上游开发笔记](https://github.com/Wei-Shaw/sub2api/blob/v0.2.29/DEV_GUIDE.md)保留了 Windows 本地环境、Ent 代码生成和测试桩等常见问题。涉及仓库地址、分支同步或发布的操作，以本页和本仓库维护规则为准。
+[上游开发笔记](https://github.com/Wei-Shaw/sub2api/blob/v0.2.30/DEV_GUIDE.md)保留了 Windows 本地环境、Ent 代码生成和测试桩等常见问题。涉及仓库地址、分支同步或发布的操作，以本页和本仓库维护规则为准。

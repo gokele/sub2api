@@ -60,10 +60,10 @@ export default {
         key: 'API 密钥'
       },
       ccs: {
-        about: '一键导入，不用手填',
+        about: '导入配置，不用手填',
         install: '到 GitHub 的发布页下载，装好后打开一次。',
-        setup: '回到本站后台，点一下就能把地址和密钥导进去。',
-        start: '在 CC Switch 里启用刚导入的配置，再打开 Claude Code 或 Codex。',
+        setup: '点击导入后，按提示选择客户端或传输方式。Composite 分组可选 Claude Code、Codex CLI (HTTP) 或 Gemini CLI。',
+        start: '在 CC Switch 里启用刚导入的配置，再打开对应的客户端。',
         open: '打开',
         openValue: 'API 密钥',
         press: '点击',

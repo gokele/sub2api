@@ -60,10 +60,10 @@ export default {
         key: 'API key'
       },
       ccs: {
-        about: 'Import in one click',
+        about: 'Import your settings',
         install: 'Download it from the GitHub releases page and open it once.',
-        setup: 'Back in our console, one click fills in the endpoint and key.',
-        start: 'Enable the imported profile in CC Switch, then open Claude Code or Codex.',
+        setup: 'Click Import to CCS, then choose a client or transport if prompted. Composite groups offer Claude Code, Codex CLI (HTTP) and Gemini CLI.',
+        start: 'Enable the imported profile in CC Switch, then open your client.',
         open: 'Open',
         openValue: 'API Keys',
         press: 'Click',

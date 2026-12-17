@@ -18,6 +18,12 @@
 | `ui-theme` | 2026-12-16，首页和登录类页面的“太空补给站”外观，后台不受影响。入口为 `components/station/`、`components/layout/AuthLayout.vue`、`styles/station.css`、`assets/station/`、`i18n/locales/{zh,en}/station.ts`；`HomeView.vue` 的默认首页、`RegisterView.vue` 的票根与分栏、登录页的第三方按钮分组、找回和重设密码页的 `scene`。同步后核对自定义首页、精简首页、站点名和图标、注册开关、验证码、用户协议、第三方登录、模型价格开关仍有效；首页与登录类页面之间的过渡（`router/stationTransition.ts`，在 `main.ts` 安装，只作用于这几个路径）不影响其他路由和登录跳转；系统开启“减少动态效果”时全部动画关闭；新手教程（`StationGuide.vue`）的 Claude Code、Codex 配置与后台“使用密钥”弹窗一致，隐藏 CCS 导入按钮时不显示 CC Switch；常见问题（`StationFaq.vue`）的报错与网关返回一致；点邮箱低头、点密码闭眼、显示密码睁一只眼时手臂不消失；检查手机宽度和深色模式。运行 `HomeView.compact`、`AuthLayout`、`RegisterView` 测试。 |
 | `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
 
+### 2026-12-17 · v0.2.30-seerCat.1 同步复核
+
+- `gpt63-persistent` 在 `openai_gateway_request_body.go` 中单独识别出站用量，运行 `TestGPT63PersistentForwardedUsage` 验证当前轮不会被历史档位覆盖。核对 `scheduler_cache.go` 的两组开关，运行 `TestSchedulerCacheGPT63PersistentCompat`、`TestAccountRepoSuite/TestBulkUpdate_GPT63AndVideoOverrides` 和 `BulkEditAccountModal` 测试。
+- `ui-theme` 在中英文 `station.ts` 中同步 CC Switch 客户端选择说明。对照 `KeysView` 的组合分组选项，运行 `HomeView.compact` 与 `KeysView` 测试。
+- `fork-update` 将 `backend/cmd/server/VERSION` 设为 `0.2.30-seerCat.1`。复核自有文档入口和中文发布说明。确认上一版 `0.2.29-seerCat.3` 可识别更新，安装包只有一个可执行文件。
+
 ## 同步操作
 
 1. 确认工作区干净，为本次同步创建本地 `codex/` 分支。记录旧版本和上一份可用的安装包。在独立临时仓库读取上次和这次的官方发布标签，核对旧提交与二开登记一致。

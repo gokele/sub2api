@@ -17,7 +17,7 @@ Once installed, use the version menu in the admin panel to check this repository
 
 For upstreams that require `persistent`, enable the compatibility setting on the relevant OpenAI API key or OAuth accounts. It rewrites matching `disabled` reasoning effort values and respects group limits. Bulk edits leave existing values unchanged by default. Failed HTTP and SSE Responses attempts can include a `gpt63_persistent` diagnostic in the upstream event.
 
-[Changes](FORK-NOTICE.md) · [Local build](DEV_GUIDE.md) · [Upstream documentation](https://github.com/Wei-Shaw/sub2api/blob/v0.2.29/README.md)
+[Changes](FORK-NOTICE.md) · [Local build](DEV_GUIDE.md) · [Upstream documentation](https://github.com/Wei-Shaw/sub2api/blob/v0.2.30/README.md)
 
 Copyright (c) 2026 Wesley Liddick
 
