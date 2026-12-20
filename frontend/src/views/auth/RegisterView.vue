@@ -1,6 +1,6 @@
 <template>
   <!-- SEERCAT-CUSTOM(ui-theme) -->
-  <AuthLayout wide scene="wave">
+  <AuthLayout split wide scene="wave">
     <div class="space-y-6">
       <!-- Title -->
       <div class="text-center">
@@ -71,7 +71,7 @@
               :disabled="registrationActionDisabled"
               class="input pl-11 pr-11"
               :class="{ 'input-error': errors.password }"
-              :placeholder="t('auth.createPasswordPlaceholder')"
+              :placeholder="t('station.newPassword')"
             />
             <button
               type="button"
@@ -106,7 +106,7 @@
               :disabled="registrationActionDisabled"
               class="input pl-11 pr-11"
               :class="{ 'input-error': errors.confirmPassword }"
-              :placeholder="t('auth.confirmPasswordPlaceholder')"
+              :placeholder="t('station.repeatPassword')"
             />
             <button
               type="button"
@@ -139,7 +139,7 @@
                 'border-green-500 focus:border-green-500 focus:ring-green-500': invitationValidation.valid,
                 'border-red-500 focus:border-red-500 focus:ring-red-500': invitationValidation.invalid || errors.invitation_code
               }"
-              :placeholder="t('auth.invitationCodePlaceholder')"
+              :placeholder="t('auth.invitationCodeLabel')"
               @input="handleInvitationCodeInput"
             />
             <!-- Validation indicator -->
@@ -183,7 +183,7 @@
               type="text"
               :disabled="registrationActionDisabled"
               class="input pl-11"
-              :placeholder="t('auth.invitationCodePlaceholder')"
+              :placeholder="t('auth.invitationCodeLabel')"
             />
           </div>
         </div>
@@ -208,7 +208,7 @@
                 'border-green-500 focus:border-green-500 focus:ring-green-500': promoValidation.valid,
                 'border-red-500 focus:border-red-500 focus:ring-red-500': promoValidation.invalid
               }"
-              :placeholder="t('auth.promoCodePlaceholder')"
+              :placeholder="t('auth.promoCodeLabel')"
               @input="handlePromoCodeInput"
             />
             <!-- Validation indicator -->
@@ -374,6 +374,7 @@
 import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { DEFAULT_SITE_NAME, publicSiteName } from '@/utils/siteSeo' // SEERCAT-CUSTOM(seo)
 import { AuthLayout } from '@/components/layout'
 import StationTicket from '@/components/station/StationTicket.vue' // SEERCAT-CUSTOM(ui-theme)
 import LinuxDoOAuthSection from '@/components/auth/LinuxDoOAuthSection.vue'
@@ -448,7 +449,7 @@ const aliyunCaptchaEnabled = ref<boolean>(false)
 const aliyunCaptchaSceneId = ref<string>('')
 const aliyunCaptchaPrefix = ref<string>('')
 const aliyunCaptchaRegion = ref<string>('cn')
-const siteName = ref<string>('Sub2API')
+const siteName = ref<string>(DEFAULT_SITE_NAME)
 const linuxdoOAuthEnabled = ref<boolean>(false)
 const wechatOAuthEnabled = ref<boolean>(false)
 const oidcOAuthEnabled = ref<boolean>(false)
@@ -585,7 +586,7 @@ onMounted(async () => {
     aliyunCaptchaSceneId.value = settings.aliyun_captcha_scene_id || ''
     aliyunCaptchaPrefix.value = settings.aliyun_captcha_prefix || ''
     aliyunCaptchaRegion.value = settings.aliyun_captcha_region || 'cn'
-    siteName.value = settings.site_name || 'Sub2API'
+    siteName.value = publicSiteName(settings.site_name)
     linuxdoOAuthEnabled.value = settings.linuxdo_oauth_enabled
     wechatOAuthEnabled.value = isWeChatWebOAuthEnabled(settings)
     oidcOAuthEnabled.value = settings.oidc_oauth_enabled

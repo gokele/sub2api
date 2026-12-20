@@ -1,6 +1,6 @@
 <template>
   <!-- SEERCAT-CUSTOM(ui-theme) -->
-  <AuthLayout :scene="isSuccess ? 'wave' : 'rest'">
+  <AuthLayout split :scene="isSuccess ? 'wave' : 'rest'">
     <div class="space-y-6">
       <!-- Title -->
       <div class="text-center">

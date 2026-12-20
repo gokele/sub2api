@@ -18,6 +18,12 @@
 | `ui-theme` | 2026-12-20，首页和登录类页面的“轨道中继站”外观，后台不受影响。入口为 `components/station/`、`components/layout/AuthLayout.vue`、`styles/station.css`、`assets/station/`、`i18n/locales/{zh,en}/station.ts`；`HomeView.vue` 的默认首页、`RegisterView.vue` 的票根与分栏、登录页的第三方按钮分组、找回和重设密码页的 `scene`。同步后核对自定义首页、精简首页、站点名和图标、注册开关、验证码、用户协议、第三方登录、模型价格开关仍有效；首页与登录类页面之间的过渡（`router/stationTransition.ts`，在 `main.ts` 安装，只作用于这几个路径）不影响其他路由和登录跳转；系统开启“减少动态效果”时全部动画关闭；新手教程（`StationGuide.vue`）的 Claude Code、Codex 配置与后台“使用密钥”弹窗一致，隐藏 CCS 导入按钮时不显示 CC Switch；常见问题（`StationFaq.vue`）的报错与网关返回一致；核对首页和页尾中继站、接入插画、远景、FAQ 天线和中英文文案。检查 `StationDial.vue` 星盘跟随与点按收讯、邮箱聚焦、密码光圈闭合、明文半开、发送邮件时的信封；检查手机宽度和深色模式。运行 `HomeView.compact`、`AuthLayout`、`RegisterView`、`station-transition` 测试。 |
 | `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
 
+### 2026-12-20 · v0.2.30-seerCat.3 登录双栏与站点 SEO
+
+- `ui-theme` 在 `AuthLayout.vue` 增加 `split`，只在登录、注册、找回和重置密码时开启。新增 `assets/station/auth-split.webp`，共 13 张 WebP。复核 `StationTicket.vue`、`styles/station.css` 和星盘位置。用 1920×814、1366×768、1280×720、390×844 检查验证码、提交按钮、票根、第三方登录、协议和暗色主题。运行 `AuthLayout`、`RegisterView`、`HomeView.compact`、`station-transition` 测试。
+- `seo` 在 `backend/internal/service/setting_{parse,public}.go`、`frontend/src/stores/app.ts` 等处使用 SeerCat 作为空站名的默认值，保留已有配置。`settings_view.go` 与 `setting_public.go` 将前端地址和站点设置一起读取，原始地址不进入公开 JSON。运行 `TestSettingService_SEOFrontendURL` 复核读取失败、配置回退与字段隔离。检查 `frontend/index.html`、`vite.config.ts`、`src/{main.ts,App.vue,router/title.ts,utils/siteSeo.ts}`、中英文 `station.ts`、`public/{logo.svg,seer-preview.jpg}`。构建后核对 `backend/internal/web/{embed_on,html_cache,seo}.go` 注入的内容。只有公开的 `/` 与 `/home` 分享首页元数据，规范地址使用已配置前端地址下的 `/home`，SeerCat 留空时使用 `https://www.seercat.com/home`。确认后台模式、登录与回调页为 noindex，API 不变。运行前端 `siteSeo`、`title` 测试和 `(cd backend && go test -tags='embed unit' ./internal/web)` 检查缓存隔离、CSP、robots.txt、sitemap.xml 和分享图。
+- `fork-update` 沿用上游 `v0.2.30`，将 `backend/cmd/server/VERSION` 设为 `0.2.30-seerCat.3`。核对[中文发布说明](docs/releases/v0.2.30-seerCat.3.md)，确认上一版 `.2` 能识别更新、当前版 `.3` 不重复提示，单文件包包含新版登录全景、默认图标及分享图。
+
 ### 2026-12-20 · v0.2.30-seerCat.2 主题更新
 
 - `ui-theme` 在 `frontend/src/assets/station/` 保留 12 张新版 WebP。打包前核对桌面与手机首页、登录光圈、接入流程和 FAQ 三个收讯状态，确认旧图层不再进入构建产物。

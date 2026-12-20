@@ -1,12 +1,17 @@
 // SEERCAT-CUSTOM(ui-theme)
 export default {
   station: {
+    // SEERCAT-CUSTOM(seo): match the default HTML and localize the browser tab.
+    seoTitle: '多模型 AI API 中转站',
+    seoDescription: '通过一个 API 接入 GPT、Claude、Gemini 和 Grok，按实际用量付费。查看 Claude Code 和 Codex 接入教程，创建密钥并跟踪用量。',
+    newPassword: '设置密码',
+    repeatPassword: '再次输入',
     artAlt: '金色轨道环绕着一座悬浮在行星上空的信号中继站',
     backHome: '返回首页',
     nav: { steps: '接入流程', guide: '新手教程', faq: '常见问题' },
     headline: '一个接口，',
     emphasis: '调用多种模型',
-    intro: '用同一把密钥连接 Claude、GPT、Gemini 和 Grok，按实际用量付费。',
+    intro: '用同一把 API 密钥调用 Claude、GPT、Gemini 和 Grok，按实际用量付费。',
     getKey: '领取密钥',
     seeGuide: '看新手教程',
     endpoint: '接口地址',

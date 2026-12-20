@@ -52,8 +52,28 @@
 .station-auth .station-fields { display: flex; flex-wrap: wrap; gap: 16px 18px; }
 .station-auth .station-fields > * { flex: 1 1 100%; min-width: 0; }
 .station-auth .station-fields > .station-half { flex-basis: calc(50% - 9px); }
-@media (max-width: 820px) {
-  .station-auth .station-fields > .station-half { flex-basis: 100%; }
+.station-auth.split .body > .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 16px; }
+.station-auth.split form.space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 14px; }
+.station-auth.split .station-fields { row-gap: 12px; }
+.station-auth.split .station-providers .btn { min-height: 44px; height: auto; white-space: normal; overflow-wrap: anywhere; }
+@media (max-height: 780px), (max-width: 820px) and (max-height: 890px) {
+  .station-auth.split .input { min-height: 42px; }
+  .station-auth.split .btn-primary.w-full { min-height: 44px; }
+}
+@media (max-height: 750px), (max-width: 820px) {
+  .station-auth.split .body h2.text-2xl { font-size: 24px; }
+  .station-auth.split .body > .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 12px; }
+  .station-auth.split .station-fields { row-gap: 10px; }
+}
+@media (max-width: 1100px) {
+  .station-auth.split .station-fields { column-gap: 12px; }
+  .station-auth.split .station-half .relative > .pointer-events-none:first-child { display: none; }
+  .station-auth.split .station-half .input { padding-left: 12px; }
+}
+@media (max-width: 344px) {
+  /* Let the 300px Turnstile widget use the card gutters on small phones. */
+  .station-auth.split .turnstile-wrapper { width: 300px; margin-inline: calc(50% - 150px); }
+  .station-auth.split .station-half .input { padding-left: 8px; padding-right: 36px; }
 }
 
 /* The global selection colour is made for light pages and hides text on the dark scene. */
@@ -78,7 +98,7 @@
 
 /* Keep the relay dial in place during the camera transition. */
 .station-move::view-transition-old(station-relay), .station-move::view-transition-new(station-relay) { transform-origin: 70% 47.4%; }
-.station-move::view-transition-old(station-scene), .station-move::view-transition-new(station-scene) { transform-origin: 50% 35%; }
+.station-move::view-transition-old(station-scene), .station-move::view-transition-new(station-scene) { transform-origin: 36% 50%; }
 @media (max-width: 900px) {
   .station-move::view-transition-old(station-relay), .station-move::view-transition-new(station-relay) { transform-origin: 50% 53.8%; }
 }

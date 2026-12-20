@@ -49,7 +49,8 @@ const bars = computed(() => {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 26px 24px 24px 28px;
+  min-width: 0;
+  padding: 24px 16px;
   border-left: 2px dashed #fff;
   border-radius: 0 22px 22px 0;
   background: #f5832b;
@@ -86,16 +87,27 @@ dd { font-weight: 700; }
 }
 .stamped .stamp { opacity: 1; transform: rotate(-14deg); transition: 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .station-ticket.stamped { opacity: 0; transform: translate(60px, 170px) rotate(16deg); }
-@media (max-width: 820px) {
+@media (max-width: 820px), (max-width: 1000px) and (orientation: portrait) {
   .station-ticket {
-    padding: 20px;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    padding: 10px 20px 12px;
     border-top: 2px dashed #fff;
     border-left: 0;
     border-radius: 0 0 22px 22px;
     -webkit-mask: none;
     mask: none;
   }
-  .passenger { min-height: 0; }
-  dl { grid-template-columns: 1fr 1fr; }
+  .passenger { min-height: 0; font-size: 18px; -webkit-line-clamp: 1; }
+  dl { grid-area: 1 / 2 / 3 / 3; margin: 0; gap: 0; text-align: right; font-size: 13px; }
+  dt { display: none; }
+  .barcode { grid-column: 1 / -1; height: 24px; padding-top: 8px; }
+  .stamp { bottom: 18px; right: 28%; font-size: 18px; }
+}
+@media (max-width: 820px) and (max-height: 890px) {
+  .station-ticket { grid-template-columns: minmax(0,1fr) auto 60px; padding: 7px 16px; column-gap: 14px; }
+  .barcode { grid-area: 1 / 3 / 3 / 4; height: 34px; gap: 1px; padding: 0; margin: 0; }
 }
 </style>

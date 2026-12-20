@@ -31,8 +31,9 @@ function injectBranding(html: string, config: { site_name?: string; site_logo?: 
   const siteName = config.site_name?.trim()
   if (siteName) {
     brandedHtml = brandedHtml.replace(
-      /<title>[^<]*<\/title>/i,
-      `<title>${escapeHtml(siteName)} - AI API Gateway</title>`,
+      // SEERCAT-CUSTOM(seo): keep the default title suffix from index.html.
+      /<title>SeerCat - /,
+      () => `<title>${escapeHtml(siteName)} - `,
     )
   }
 

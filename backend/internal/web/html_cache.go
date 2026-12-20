@@ -8,13 +8,20 @@ import (
 	"sync"
 )
 
-// HTMLCache manages the cached index.html with injected settings
+// HTMLCache manages the cached index.html with injected settings.
 type HTMLCache struct {
 	mu              sync.RWMutex
-	cachedHTML      []byte
-	etag            string
-	baseHTMLHash    string // Hash of the original index.html (immutable after build)
-	settingsVersion uint64 // Incremented when settings change
+	pages           *htmlPages
+	baseHTMLHash    string
+	settingsVersion uint64
+}
+
+// SEERCAT-CUSTOM(seo): publish both variants and the crawler URLs as one
+// snapshot. A settings change must invalidate all three together.
+type htmlPages struct {
+	internal CachedHTML
+	home     *CachedHTML
+	baseURL  string
 }
 
 // CachedHTML represents the cache state
@@ -43,35 +50,48 @@ func (c *HTMLCache) Invalidate() {
 	defer c.mu.Unlock()
 
 	c.settingsVersion++
-	c.cachedHTML = nil
-	c.etag = ""
+	c.pages = nil
+}
+
+func (c *HTMLCache) snapshot() (*htmlPages, uint64) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.pages, c.settingsVersion
 }
 
 // Get returns the cached HTML or nil if cache is stale
 func (c *HTMLCache) Get() *CachedHTML {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
-	if c.cachedHTML == nil {
+	pages, _ := c.snapshot()
+	if pages == nil {
 		return nil
 	}
-	return &CachedHTML{
-		Content: c.cachedHTML,
-		ETag:    c.etag,
-	}
+	result := pages.internal
+	return &result
 }
 
 // Set updates the cache with new rendered HTML
 func (c *HTMLCache) Set(html []byte, settingsJSON []byte) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-
-	c.cachedHTML = html
-	c.etag = c.generateETag(settingsJSON)
+	c.pages = &htmlPages{internal: CachedHTML{Content: html, ETag: c.generateETag(settingsJSON)}}
 }
 
-// generateETag creates an ETag from base HTML hash + settings hash
-func (c *HTMLCache) generateETag(settingsJSON []byte) string {
-	settingsHash := sha256.Sum256(settingsJSON)
-	return `"` + c.baseHTMLHash + "-" + hex.EncodeToString(settingsHash[:8]) + `"`
+// SEERCAT-CUSTOM(seo): the final HTML includes the configured frontend URL,
+// which can change independently of the injected public settings.
+func (c *HTMLCache) storePages(pages *htmlPages, version uint64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if version != c.settingsVersion {
+		return // Settings changed during rendering; never repopulate with stale data.
+	}
+	pages.internal.ETag = c.generateETag(pages.internal.Content)
+	if pages.home != nil {
+		pages.home.ETag = c.generateETag(pages.home.Content)
+	}
+	c.pages = pages
+}
+
+func (c *HTMLCache) generateETag(data []byte) string {
+	hash := sha256.Sum256(data)
+	return `"` + c.baseHTMLHash + "-" + hex.EncodeToString(hash[:8]) + `"`
 }

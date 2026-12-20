@@ -113,6 +113,7 @@ import { useAuthStore, useAppStore } from '@/stores'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import Icon from '@/components/icons/Icon.vue'
 import StationHome from '@/components/station/StationHome.vue' // SEERCAT-CUSTOM(ui-theme)
+import { customSiteSubtitle, publicSiteName } from '@/utils/siteSeo' // SEERCAT-CUSTOM(seo)
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 
@@ -122,7 +123,7 @@ const authStore = useAuthStore()
 const appStore = useAppStore()
 
 // Site settings - directly from appStore (already initialized from injected config)
-const siteName = computed(() => appStore.cachedPublicSettings?.site_name || appStore.siteName || 'Sub2API')
+const siteName = computed(() => publicSiteName(appStore.cachedPublicSettings?.site_name || appStore.siteName))
 const siteLogo = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
 const siteSubtitle = computed(() => appStore.cachedPublicSettings?.site_subtitle || 'AI API Gateway Platform')
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''))
@@ -155,8 +156,7 @@ const isAdmin = computed(() => authStore.isAdmin)
 const dashboardPath = computed(() => isAdmin.value ? '/admin/dashboard' : '/dashboard')
 
 // SEERCAT-CUSTOM(ui-theme): the stock subtitle means "not customised", so the station copy is used instead.
-const STOCK_SUBTITLES = ['Subscription to API Conversion Platform', 'AI API Gateway Platform']
-const customSubtitle = computed(() => (STOCK_SUBTITLES.includes(siteSubtitle.value) ? '' : siteSubtitle.value))
+const customSubtitle = computed(() => customSiteSubtitle(siteSubtitle.value))
 const apiBaseUrl = computed(() => appStore.cachedPublicSettings?.api_base_url || '')
 const registrationEnabled = computed(
   () => appStore.cachedPublicSettings?.registration_enabled === true && !appStore.cachedPublicSettings?.backend_mode_enabled,

@@ -4,6 +4,7 @@ import { PURCHASE_ROUTE_NAME, resolveDocumentTitle, resolveRouteDocumentTitle, r
 // 语言包在测试环境是懒加载的，这里只提供本文件用到的几个 key，其余原样返回 key（触发 meta.title 回退）。
 vi.mock('@/i18n', () => {
   const messages: Record<string, string> = {
+    'station.seoTitle': '多模型 AI API 中转站',
     'nav.recharge': '充值',
     'nav.subscribe': '订阅',
     'nav.buySubscription': '充值/订阅',
@@ -21,8 +22,8 @@ describe('resolveDocumentTitle', () => {
   })
 
   it('站点名为空时，回退默认站点名', () => {
-    expect(resolveDocumentTitle('Dashboard', '')).toBe('Dashboard - Sub2API')
-    expect(resolveDocumentTitle(undefined, '   ')).toBe('Sub2API')
+    expect(resolveDocumentTitle('Dashboard', '')).toBe('Dashboard - SeerCat')
+    expect(resolveDocumentTitle(undefined, '   ')).toBe('SeerCat')
   })
 
   it('站点名变更时仅影响后续路由标题计算', () => {
@@ -35,6 +36,13 @@ describe('resolveDocumentTitle', () => {
 })
 
 describe('resolveRouteDocumentTitle', () => {
+  // SEERCAT-CUSTOM(seo)
+  it('首页保留站点品牌与服务说明，其他页面使用路由标题', () => {
+    const home = { name: 'Home', params: {}, meta: { title: 'Home' } }
+    expect(resolveRouteDocumentTitle(home, undefined)).toBe('SeerCat - 多模型 AI API 中转站')
+    expect(resolveRouteDocumentTitle(home, ' Acme ')).toBe('Acme - 多模型 AI API 中转站')
+    expect(resolveRouteDocumentTitle({ name: 'Login', params: {}, meta: { title: 'Login' } }, 'Acme')).toBe('Login - Acme')
+  })
   it('自定义页面菜单加载后，使用菜单名称作为标题', () => {
     const route = {
       name: 'CustomPage',

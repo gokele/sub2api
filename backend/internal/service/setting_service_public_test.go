@@ -54,6 +54,42 @@ func (s *settingPublicRepoStub) Delete(ctx context.Context, key string) error {
 	panic("unexpected Delete call")
 }
 
+// SEERCAT-CUSTOM(seo): distinguish an existing brand from the installation default.
+func TestSettingService_PublicSiteName(t *testing.T) {
+	for stored, want := range map[string]string{"": "SeerCat", "Sub2API": "Sub2API", "Example": "Example"} {
+		repo := &settingPublicRepoStub{values: map[string]string{SettingKeySiteName: stored}}
+		svc := NewSettingService(repo, &config.Config{})
+		settings, err := svc.GetPublicSettings(context.Background())
+		require.NoError(t, err)
+		require.Equal(t, want, settings.SiteName)
+	}
+}
+
+// SEERCAT-CUSTOM(seo): a failed read must not look like an empty frontend URL.
+func TestSettingService_SEOFrontendURL(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.Server.FrontendURL = "https://config.example"
+	repo := &settingPublicRepoStub{values: map[string]string{}}
+	svc := NewSettingService(repo, cfg)
+	repo.err = fmt.Errorf("settings unavailable")
+	_, err := svc.GetPublicSettingsForInjection(context.Background())
+	require.ErrorIs(t, err, repo.err)
+	repo.err = nil
+	for saved, want := range map[string]string{
+		"  ":                                  cfg.Server.FrontendURL,
+		" https://site.example/?adminOnly=1 ": "https://site.example/?adminOnly=1",
+	} {
+		repo.values[SettingKeyFrontendURL] = saved
+		raw, err := svc.GetPublicSettingsForInjection(context.Background())
+		require.NoError(t, err)
+		require.Equal(t, want, raw.(*PublicSettingsInjectionPayload).SEOFrontendURL())
+		data, err := json.Marshal(raw)
+		require.NoError(t, err)
+		require.NotContains(t, string(data), want)
+		require.NotContains(t, string(data), "adminOnly")
+	}
+}
+
 func TestSettingService_GetPublicSettings_ExposesRegistrationEmailSuffixWhitelist(t *testing.T) {
 	repo := &settingPublicRepoStub{
 		values: map[string]string{

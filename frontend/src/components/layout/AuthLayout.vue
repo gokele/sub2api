@@ -1,9 +1,11 @@
 <!-- SEERCAT-CUSTOM(ui-theme): orbital relay shared by every sign-in page; slots stay upstream-compatible. -->
 <template>
-  <div class="station-auth">
-    <div class="scene" aria-hidden="true">
-      <img :src="authArt" alt="" />
-      <StationDial class="aperture" :mode="dialMode" />
+  <div class="station-auth" :class="{ split, 'with-ticket': wide }">
+    <div class="visual" aria-hidden="true">
+      <div class="scene">
+        <img :src="split ? splitArt : authArt" alt="" />
+        <StationDial class="aperture" :mode="dialMode" />
+      </div>
     </div>
 
     <header class="top">
@@ -28,8 +30,8 @@
         <div class="body"><slot /></div>
         <slot name="stub" />
       </div>
-      <p class="legal">&copy; {{ currentYear }} {{ siteName }}<template v-if="siteSubtitle"> · {{ siteSubtitle }}</template></p>
     </main>
+    <p class="legal">&copy; {{ currentYear }} {{ siteName }}<template v-if="siteSubtitle"> · {{ siteSubtitle }}</template></p>
   </div>
 </template>
 
@@ -43,12 +45,15 @@ let mountedLayouts = 0
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
+import { customSiteSubtitle, publicSiteName } from '@/utils/siteSeo' // SEERCAT-CUSTOM(seo)
 import { sanitizeUrl } from '@/utils/url'
 import StationDial from '@/components/station/StationDial.vue'
 import authArt from '@/assets/station/auth.webp'
+import splitArt from '@/assets/station/auth-split.webp'
 import '@/styles/station.css'
 
-const props = withDefaults(defineProps<{ wide?: boolean; scene?: 'rest' | 'wave' | 'mail' }>(), {
+const props = withDefaults(defineProps<{ split?: boolean; wide?: boolean; scene?: 'rest' | 'wave' | 'mail' }>(), {
+  split: false,
   wide: false,
   scene: 'rest'
 })
@@ -56,12 +61,9 @@ const props = withDefaults(defineProps<{ wide?: boolean; scene?: 'rest' | 'wave'
 const { t } = useI18n()
 const appStore = useAppStore()
 
-const siteName = computed(() => appStore.siteName || 'Sub2API')
+const siteName = computed(() => publicSiteName(appStore.siteName))
 const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
-const siteSubtitle = computed(() => {
-  const subtitle = appStore.cachedPublicSettings?.site_subtitle || ''
-  return subtitle === 'Subscription to API Conversion Platform' ? '' : subtitle // stock text, not customised
-})
+const siteSubtitle = computed(() => customSiteSubtitle(appStore.cachedPublicSettings?.site_subtitle))
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 const currentYear = computed(() => new Date().getFullYear())
 
@@ -177,7 +179,7 @@ onBeforeUnmount(() => {
   z-index: 2;
   display: grid;
   justify-items: center;
-  padding: calc(var(--counter-y) - 78px) 16px 32px;
+  padding: calc(var(--counter-y) - 78px) 16px 0;
 }
 .station-card {
   width: min(440px, 100%);
@@ -186,7 +188,7 @@ onBeforeUnmount(() => {
 }
 @keyframes rise { from { opacity: 0; transform: translateY(40px); } }
 .body { min-width: 0; padding: 26px 30px 28px; border-radius: 22px; background: #fff; }
-.legal { max-width: 440px; margin-top: 24px; color: #aaa5b3; font-size: 12px; text-align: center; }
+.legal { position: relative; max-width: 440px; margin: 24px auto 0; padding: 0 16px 32px; color: #aaa5b3; font-size: 12px; text-align: center; overflow-wrap: anywhere; }
 
 .wide { display: grid; grid-template-columns: minmax(0, 1fr) 250px; width: min(860px, 100%); }
 .wide .body {
@@ -196,14 +198,82 @@ onBeforeUnmount(() => {
   -webkit-mask: var(--notch);
   mask: var(--notch);
 }
+/* Keep the panorama centred on the instrument, independent of form height. */
+.split {
+  --form-width: min(440px, 46vw);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--form-width);
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  column-gap: clamp(24px, 5vw, 92px);
+  min-height: 100svh;
+  padding-inline: max(5vw, (100% - 1320px) / 2);
+}
+.split.with-ticket { --form-width: clamp(520px, 51vw, 636px); }
+.split .top { grid-area: 1 / 1 / 2 / -1; width: 100%; max-width: none; height: clamp(64px, 9svh, 88px); padding: 0; }
+.split .visual {
+  position: relative;
+  grid-area: 2 / 1;
+  align-self: stretch;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.split .scene {
+  top: 50%;
+  left: 50%;
+  width: 175vw;
+  width: min(416cqi, 365svh);
+  height: auto;
+  aspect-ratio: 16/5;
+  transform: translate(-36%, -50%);
+  mask-image: linear-gradient(transparent, #000 12% 85%, transparent), linear-gradient(90deg, transparent, #000 10% 90%, transparent);
+  mask-composite: intersect;
+}
+.split .scene::after { display: none; }
+.split .scene > .aperture { left: 36%; top: 50%; width: 5.22%; }
+.split .counter { grid-area: 2 / 2; min-width: 0; padding: 0; grid-template-columns: minmax(0,1fr); }
+.split .station-card { width: 100%; }
+.split .wide { grid-template-columns: minmax(0,1fr) clamp(144px, 14vw, 180px); }
+.split .legal { grid-area: 3 / 1 / 4 / -1; max-width: 100%; margin: 0; padding: 16px 0 22px; color: #ccc8d4; }
+@media (max-height: 780px) {
+  .split .top { height: 60px; }
+  .split .body { padding: 18px 24px 20px; }
+  .split .legal { padding-block: 12px 14px; }
+}
 @media (max-width: 820px) {
   .station-auth { --art-h: 640px; --counter-y: 270px; }
   .top { height: 72px; padding-inline: 20px; }
   .counter { padding-top: calc(var(--counter-y) - 62px); }
   .body { padding: 22px 20px 24px; }
-  .wide { grid-template-columns: minmax(0, 1fr); }
-  .wide .body { border-radius: 22px 22px 0 0; -webkit-mask: none; mask: none; }
+  .split { display: flex; flex-direction: column; padding-inline: 16px; }
+  .split .top { order: -1; margin: 0; height: 60px; }
+  .split .visual { --scene-space: clamp(106px, 17svh, 180px); width: 100%; height: var(--scene-space); flex: none; margin-top: auto; }
+  .split .scene { width: calc(var(--scene-space) * 5.7); }
+  .split .counter { width: min(100%, 460px); }
+  .split .legal { margin-top: auto; padding-block: 10px 12px; }
+  .split .body { padding: 18px 20px 20px; }
   .page-switch :deep(> *) { padding: 8px 14px; font-size: 13px; }
+}
+@media (max-width: 820px), (max-width: 1000px) and (orientation: portrait) {
+  .split.with-ticket { --form-width: min(440px, 46vw); }
+  .split .wide, .wide { grid-template-columns: minmax(0, 1fr); }
+  .wide .body { border-radius: 22px 22px 0 0; -webkit-mask: none; mask: none; }
+}
+@media (max-width: 380px) {
+  .split { padding-inline: 8px; }
+  .split .body { padding-inline: 14px; }
+}
+@media (max-width: 820px) and (max-height: 890px) {
+  .split.with-ticket .visual { --scene-space: clamp(90px, 13svh, 114px); }
+  .split.with-ticket:has(.station-providers) .visual { --scene-space: 80px; }
+  .split .body { padding-block: 14px; }
+  .split .legal { padding-block: 6px 8px; }
+}
+@media (max-width: 820px) and (max-height: 740px) {
+  .split .visual { --scene-space: 88px; }
+}
+@media (max-height: 750px) {
+  .split .legal { padding-block: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .station-card { animation: none; }

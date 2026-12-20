@@ -4,6 +4,8 @@ import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import Toast from '@/components/common/Toast.vue'
 import NavigationProgress from '@/components/common/NavigationProgress.vue'
 import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
+import { i18n } from '@/i18n'
+import { createPageSeo, customSiteSubtitle } from '@/utils/siteSeo'
 import { resolveRouteDocumentTitle } from '@/router/title'
 import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
 import { useAppStore, useAuthStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
@@ -21,6 +23,8 @@ const announcementStore = useAnnouncementStore()
 const adminComplianceStore = useAdminComplianceStore()
 const adminSettingsStore = useAdminSettingsStore()
 
+// SEERCAT-CUSTOM(seo): update the head and the localized title together.
+const syncPageSeo = createPageSeo()
 function updateDocumentTitle() {
   const customMenuItems = [
     ...(appStore.cachedPublicSettings?.custom_menu_items ?? []),
@@ -29,6 +33,14 @@ function updateDocumentTitle() {
   document.title = resolveRouteDocumentTitle(route, appStore.siteName, customMenuItems, {
     billingMode: resolveSiteBillingMode(appStore.cachedPublicSettings),
   })
+  const settings = appStore.cachedPublicSettings
+  const home = route.path === '/home' && !settings?.backend_mode_enabled
+  syncPageSeo(
+    home,
+    appStore.siteName,
+    document.title,
+    customSiteSubtitle(settings?.site_subtitle) || i18n.global.t('station.seoDescription')
+  )
 }
 
 // Watch for site settings changes and update favicon/title
@@ -45,6 +57,9 @@ watch(
 watch(
   [
     () => route.fullPath,
+    () => i18n.global.locale.value,
+    () => appStore.cachedPublicSettings?.site_subtitle,
+    () => appStore.cachedPublicSettings?.backend_mode_enabled,
     () => route.meta.title,
     () => route.meta.titleKey,
     () => appStore.siteName,
@@ -55,7 +70,7 @@ watch(
     () => adminSettingsStore.customMenuItems,
   ],
   updateDocumentTitle,
-  { deep: true }
+  { deep: true, immediate: true }
 )
 
 // Watch for authentication state and manage subscription data + announcements

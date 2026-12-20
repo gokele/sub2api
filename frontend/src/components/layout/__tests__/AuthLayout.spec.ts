@@ -21,9 +21,9 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 
 const Page = defineComponent({
   components: { AuthLayout },
-  props: { scene: String },
+  props: { scene: String, split: Boolean },
   setup: () => ({ shown: ref(false) }),
-  template: `<AuthLayout :scene="scene">
+  template: `<AuthLayout :scene="scene" :split="split">
     <input v-if="scene !== 'mail'" id="email" type="email" autocomplete="email" />
     <div>
       <input id="password" :type="shown ? 'text' : 'password'" autocomplete="new-password" />
@@ -49,6 +49,19 @@ describe('AuthLayout', () => {
     expect(dialMode()).toBe('mail')
     expect(wrapper.findAll('.scene img')).toHaveLength(1)
     expect(wrapper.get('.scene img').attributes('src')).toContain('auth.webp')
+  })
+
+  it('opts into the panorama without remounting the fields or their interactive dial', async () => {
+    mountPage()
+    const email = wrapper.get('#email').element as HTMLInputElement
+    email.focus()
+    await wrapper.setProps({ split: true })
+    expect(wrapper.get('.station-auth').classes()).toContain('split')
+    expect(wrapper.get('.scene img').attributes('src')).toContain('auth-split.webp')
+    expect(document.activeElement).toBe(email)
+    expect(dialMode()).toBe('focus')
+    await wrapper.setProps({ scene: 'mail' })
+    expect(dialMode()).toBe('mail')
   })
 
   it('restores the scene mode after blur or removal of the focused input', async () => {

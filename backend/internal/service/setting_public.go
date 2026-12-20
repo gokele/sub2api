@@ -181,6 +181,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyAliyunCaptchaRegion,
 		SettingKeyAPIKeyACLTrustForwardedIP,
 		SettingKeySiteName,
+		SettingKeyFrontendURL, // SEERCAT-CUSTOM(seo): read the canonical URL in the same snapshot.
 		SettingKeySiteLogo,
 		SettingKeySiteSubtitle,
 		SettingKeyAPIBaseURL,
@@ -324,7 +325,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		AliyunCaptchaSceneID:                settings[SettingKeyAliyunCaptchaSceneID],
 		AliyunCaptchaPrefix:                 settings[SettingKeyAliyunCaptchaPrefix],
 		AliyunCaptchaRegion:                 normalizeAliyunCaptchaRegion(settings[SettingKeyAliyunCaptchaRegion]),
-		SiteName:                            s.getStringOrDefault(settings, SettingKeySiteName, "Sub2API"),
+		frontendURL:                         strings.TrimSpace(settings[SettingKeyFrontendURL]),
+		SiteName:                            s.getStringOrDefault(settings, SettingKeySiteName, defaultPublicSiteName), // SEERCAT-CUSTOM(seo)
 		SiteLogo:                            settings[SettingKeySiteLogo],
 		SiteSubtitle:                        s.getStringOrDefault(settings, SettingKeySiteSubtitle, "Subscription to API Conversion Platform"),
 		APIBaseURL:                          settings[SettingKeyAPIBaseURL],
@@ -561,6 +563,9 @@ func (s *SettingService) IsUserErrorViewAllowed(ctx context.Context) bool {
 // A unit test diffs this struct's JSON keys against dto.PublicSettings to catch
 // drift automatically (see setting_service_injection_test.go).
 type PublicSettingsInjectionPayload struct {
+	// SEERCAT-CUSTOM(seo): keep the raw setting out of window.__APP_CONFIG__.
+	frontendURL string
+
 	RegistrationEnabled                 bool                     `json:"registration_enabled"`
 	EmailVerifyEnabled                  bool                     `json:"email_verify_enabled"`
 	RegistrationEmailSuffixWhitelist    []string                 `json:"registration_email_suffix_whitelist"`
@@ -647,6 +652,9 @@ type PublicSettingsInjectionPayload struct {
 	AllowUserViewErrorRequests    bool `json:"allow_user_view_error_requests"`
 }
 
+// SEOFrontendURL supplies the renderer with the configured URL for this settings snapshot.
+func (p *PublicSettingsInjectionPayload) SEOFrontendURL() string { return p.frontendURL }
+
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.
 // This implements the web.PublicSettingsProvider interface.
 func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any, error) {
@@ -655,7 +663,12 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		return nil, err
 	}
 
+	frontendURL := settings.frontendURL
+	if frontendURL == "" && s.cfg != nil {
+		frontendURL = s.cfg.Server.FrontendURL
+	}
 	return &PublicSettingsInjectionPayload{
+		frontendURL:                         frontendURL,
 		RegistrationEnabled:                 settings.RegistrationEnabled,
 		EmailVerifyEnabled:                  settings.EmailVerifyEnabled,
 		RegistrationEmailSuffixWhitelist:    settings.RegistrationEmailSuffixWhitelist,

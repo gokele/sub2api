@@ -327,6 +327,9 @@ type DefaultSubscriptionSetting struct {
 }
 
 type PublicSettings struct {
+	// SEERCAT-CUSTOM(seo): private to the HTML renderer, not a public API field.
+	frontendURL string
+
 	RegistrationEnabled                 bool
 	EmailVerifyEnabled                  bool
 	ForceEmailOnThirdPartySignup        bool

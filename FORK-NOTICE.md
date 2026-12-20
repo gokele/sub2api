@@ -2,6 +2,15 @@
 
 本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30)。上游提交为 [bbdd6de93](https://github.com/Wei-Shaw/sub2api/commit/bbdd6de93857a7c3c1a678488f9a963ba4406896)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
 
+<!-- SEERCAT-CUSTOM(seo) SEERCAT-CUSTOM(ui-theme) SEERCAT-CUSTOM(fork-update) -->
+## 2026-12-20 · v0.2.30-seerCat.3 · 首页搜索与分享、登录双栏
+
+沿用上游正式版 [v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30) 的提交 [bbdd6de93](https://github.com/Wei-Shaw/sub2api/commit/bbdd6de93857a7c3c1a678488f9a963ba4406896)。上一版为 [v0.2.30-seerCat.2](https://github.com/gokele/sub2api/releases/tag/v0.2.30-seerCat.2)。本次没有新增数据库迁移。详见[中文发布说明](docs/releases/v0.2.30-seerCat.3.md)。
+
+- 登录、注册、找回和重置密码在桌面上采用左右分栏，手机上按单列显示。默认图标换成星轨 S，保留管理员上传的站点图标。
+- 公开首页的首份 HTML 包含站点摘要、分享信息和结构化数据。服务端根据前端地址生成规范网址和站点地图。首页和其他页面的缓存分开，后台模式不提供可索引的首页。
+- 按[维护规则](AGENTS.md)中的 `ui-theme`、`seo` 和 `fork-update` 复核。构建后运行嵌入式 Web 测试，检查登录与首页之间的跳转、手机端验证码、缓存隔离和前后版本的更新提示。
+
 <!-- SEERCAT-CUSTOM(ui-theme) -->
 ## 2026-12-20 · v0.2.30-seerCat.2 · 轨道中继站
 

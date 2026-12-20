@@ -1,5 +1,6 @@
 <template>
-  <AuthLayout>
+  <!-- SEERCAT-CUSTOM(ui-theme) -->
+  <AuthLayout split>
     <div class="space-y-6">
       <!-- Title -->
       <div class="text-center">

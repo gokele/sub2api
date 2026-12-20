@@ -1,12 +1,17 @@
 // SEERCAT-CUSTOM(ui-theme)
 export default {
   station: {
+    // SEERCAT-CUSTOM(seo)
+    seoTitle: 'Multi-model AI API Gateway',
+    seoDescription: 'Connect to GPT, Claude, Gemini and Grok through one API. Follow the Claude Code and Codex setup guides, create a key, and track usage as you go.',
+    newPassword: 'Password',
+    repeatPassword: 'Repeat',
     artAlt: 'A relay station with golden rings in orbit above a planet',
     backHome: 'Back to home',
     nav: { steps: 'How it works', guide: 'Guide', faq: 'FAQ' },
     headline: 'One API,',
     emphasis: 'many models',
-    intro: 'Use one key for Claude, GPT, Gemini and Grok. Pay only for what you use.',
+    intro: 'Use one API key for Claude, GPT, Gemini and Grok. Pay only for what you use.',
     getKey: 'Get a key',
     seeGuide: 'Read the guide',
     endpoint: 'Endpoint',
