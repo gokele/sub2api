@@ -6,33 +6,23 @@ import type { Router } from 'vue-router'
 const STATION_PATHS = new Set(['/home', '/login', '/register', '/forgot-password', '/reset-password'])
 const IMAGE_WAIT_MS = 400
 
-// Where the two lanterns hang in each picture: their midpoint (x, y) and the gap between them.
-// Lining them up makes the home page and the counter read as one shop seen by a moving camera.
-const SHOPS = [
-  { selector: '.station-home .art', x: 0.698, y: 0.427, gap: 0.412 },
-  { selector: '.station-home .art-mobile', x: 0.517, y: 0.656, gap: 0.74 },
-  { selector: '.station-auth .scene', x: 0.503, y: 0.233, gap: 0.401 }
-]
-interface Lanterns { x: number; y: number; gap: number }
-
-function findLanterns(): Lanterns | undefined {
-  for (const shop of SHOPS) {
-    const box = document.querySelector(shop.selector)?.getBoundingClientRect()
-    if (!box?.width) continue
-    return { x: box.left + box.width * shop.x, y: box.top + box.height * shop.y, gap: box.width * shop.gap }
-  }
-  return undefined
+// Use the rendered instrument as the camera anchor, including mobile art and pointer drift.
+function findDial() {
+  return document.querySelector('.station-home .relay, .station-auth .station-dial')?.getBoundingClientRect()
 }
 
-function aimCamera(before: Lanterns | undefined, after: Lanterns | undefined) {
-  const visible = before && after && before.y > 0 && before.y < window.innerHeight
-  const move = visible
-    ? { x: after.x - before.x, y: after.y - before.y, zoom: after.gap / before.gap }
+function aimCamera(before: DOMRect | undefined, after: DOMRect | undefined) {
+  const move = before?.width && after?.width && before.bottom > 0 && before.top < window.innerHeight
+    ? {
+        x: after.left + after.width / 2 - (before.left + before.width / 2),
+        y: after.top + after.height / 2 - (before.top + before.height / 2),
+        zoom: after.width / before.width
+      }
     : { x: 0, y: 0, zoom: 1.15 }
   const style = document.documentElement.style
-  style.setProperty('--shop-x', `${move.x.toFixed(1)}px`)
-  style.setProperty('--shop-y', `${move.y.toFixed(1)}px`)
-  style.setProperty('--shop-zoom', move.zoom.toFixed(4))
+  style.setProperty('--relay-x', `${move.x.toFixed(1)}px`)
+  style.setProperty('--relay-y', `${move.y.toFixed(1)}px`)
+  style.setProperty('--relay-zoom', move.zoom.toFixed(4))
 }
 
 async function imagesReady() {
@@ -45,7 +35,7 @@ async function imagesReady() {
 
 export function installStationTransition(router: Router) {
   let finish: (() => void) | undefined
-  let before: Lanterns | undefined
+  let before: DOMRect | undefined
 
   router.beforeResolve((to, from) => {
     if (!from.name || to.path === from.path) return
@@ -56,7 +46,7 @@ export function installStationTransition(router: Router) {
     finish?.()
     const root = document.documentElement
     root.classList.add('station-move', 'station-moved') // station-moved stays: entrance animations must not replay
-    before = findLanterns()
+    before = findDial()
     return new Promise<void>((proceed) => {
       const transition = document.startViewTransition(() => {
         const updated = new Promise<void>((resolve) => (finish = resolve))
@@ -76,7 +66,7 @@ export function installStationTransition(router: Router) {
     finish = undefined
     await nextTick()
     await imagesReady()
-    aimCamera(before, findLanterns())
+    aimCamera(before, findDial())
     resolve()
   })
   router.onError(() => {

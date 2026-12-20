@@ -1,6 +1,6 @@
 /* SEERCAT-CUSTOM(ui-theme): palette for the home page and sign-in pages. The console is unaffected. */
 :root {
-  --station-round: 'Yuanti SC', 'YouYuan', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --station-round: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --station-orange: #ff7a00;
   --station-glow: #ffb56b;
 }
@@ -63,7 +63,7 @@
 .station-moved .station-home .art, .station-moved .station-home .dock, .station-moved .station-auth .station-card,
 .station-moved .station-home .say > *, .station-moved .station-home .say h1 > * { animation: none; }
 .station-move { background: #0d0d12; }
-.station-move .station-home .art, .station-move .station-home .art-mobile { view-transition-name: station-shop; }
+.station-move .station-home .art { view-transition-name: station-relay; }
 .station-move .station-auth .scene { view-transition-name: station-scene; }
 .station-move .station-home .say { view-transition-name: station-say; }
 .station-move .station-home .dock { view-transition-name: station-dock; }
@@ -76,18 +76,18 @@
 .station-move::view-transition-group(station-top) { z-index: 3; }
 .station-move::view-transition-old(*), .station-move::view-transition-new(*) { animation-duration: 0.45s; }
 
-/* Both shops follow the same camera; the new one fades in on top of the old one. */
-.station-move::view-transition-old(station-shop), .station-move::view-transition-new(station-shop) { transform-origin: 69.8% 42.7%; }
-.station-move::view-transition-old(station-scene), .station-move::view-transition-new(station-scene) { transform-origin: 50.3% 23.3%; }
+/* Keep the relay dial in place during the camera transition. */
+.station-move::view-transition-old(station-relay), .station-move::view-transition-new(station-relay) { transform-origin: 70% 47.4%; }
+.station-move::view-transition-old(station-scene), .station-move::view-transition-new(station-scene) { transform-origin: 50% 35%; }
 @media (max-width: 900px) {
-  .station-move::view-transition-old(station-shop), .station-move::view-transition-new(station-shop) { transform-origin: 51.7% 65.6%; }
+  .station-move::view-transition-old(station-relay), .station-move::view-transition-new(station-relay) { transform-origin: 50% 53.8%; }
 }
-.station-move::view-transition-old(station-shop):only-child,
+.station-move::view-transition-old(station-relay):only-child,
 .station-move::view-transition-old(station-scene):only-child { animation: station-camera-out 0.75s both cubic-bezier(0.4, 0, 0.15, 1); -webkit-mask: linear-gradient(#000 78%, transparent); mask: linear-gradient(#000 78%, transparent); }
-.station-move::view-transition-new(station-shop):only-child,
+.station-move::view-transition-new(station-relay):only-child,
 .station-move::view-transition-new(station-scene):only-child { animation: station-camera-in 0.75s both cubic-bezier(0.4, 0, 0.15, 1), station-appear 0.5s 0.1s both linear; }
-@keyframes station-camera-out { to { transform: translate(var(--shop-x), var(--shop-y)) scale(var(--shop-zoom)); } }
-@keyframes station-camera-in { from { transform: translate(calc(var(--shop-x) * -1), calc(var(--shop-y) * -1)) scale(calc(1 / var(--shop-zoom))); } }
+@keyframes station-camera-out { to { transform: translate(var(--relay-x), var(--relay-y)) scale(var(--relay-zoom)); } }
+@keyframes station-camera-in { from { transform: translate(calc(var(--relay-x) * -1), calc(var(--relay-y) * -1)) scale(calc(1 / var(--relay-zoom))); } }
 @keyframes station-appear { from { opacity: 0; } }
 
 .station-move::view-transition-old(station-say):only-child { animation: station-leave-left 0.3s both ease-in; }

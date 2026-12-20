@@ -15,8 +15,13 @@
 | --- | --- |
 | `oauth-env` | 检查 Gemini CLI、Antigravity 的授权与刷新流程、部署示例与后台提示。只从运行环境读取对应的 OAuth 客户端凭据。检查同步差异、测试和最终二进制中没有内置凭据。 |
 | `gpt63-persistent` | OpenAI 账号的 `extra.openai_gpt63_persistent_compat`，默认关闭。核对新增、编辑、批量编辑（勾选、筛选全量、默认保持、混选拒绝）、调度快照、中英文文案、HTTP、SSE、Chat、WebSocket 首帧和后续帧、透传与 HTTP 桥接。按实际出站模型判断，保留分组上限和拒绝策略。失败事件的 `gpt63_persistent` 只能携带固定枚举和布尔值，禁止增加原始请求字段。 |
-| `ui-theme` | 2026-12-16，首页和登录类页面的“太空补给站”外观，后台不受影响。入口为 `components/station/`、`components/layout/AuthLayout.vue`、`styles/station.css`、`assets/station/`、`i18n/locales/{zh,en}/station.ts`；`HomeView.vue` 的默认首页、`RegisterView.vue` 的票根与分栏、登录页的第三方按钮分组、找回和重设密码页的 `scene`。同步后核对自定义首页、精简首页、站点名和图标、注册开关、验证码、用户协议、第三方登录、模型价格开关仍有效；首页与登录类页面之间的过渡（`router/stationTransition.ts`，在 `main.ts` 安装，只作用于这几个路径）不影响其他路由和登录跳转；系统开启“减少动态效果”时全部动画关闭；新手教程（`StationGuide.vue`）的 Claude Code、Codex 配置与后台“使用密钥”弹窗一致，隐藏 CCS 导入按钮时不显示 CC Switch；常见问题（`StationFaq.vue`）的报错与网关返回一致；点邮箱低头、点密码闭眼、显示密码睁一只眼时手臂不消失；检查手机宽度和深色模式。运行 `HomeView.compact`、`AuthLayout`、`RegisterView` 测试。 |
+| `ui-theme` | 2026-12-20，首页和登录类页面的“轨道中继站”外观，后台不受影响。入口为 `components/station/`、`components/layout/AuthLayout.vue`、`styles/station.css`、`assets/station/`、`i18n/locales/{zh,en}/station.ts`；`HomeView.vue` 的默认首页、`RegisterView.vue` 的票根与分栏、登录页的第三方按钮分组、找回和重设密码页的 `scene`。同步后核对自定义首页、精简首页、站点名和图标、注册开关、验证码、用户协议、第三方登录、模型价格开关仍有效；首页与登录类页面之间的过渡（`router/stationTransition.ts`，在 `main.ts` 安装，只作用于这几个路径）不影响其他路由和登录跳转；系统开启“减少动态效果”时全部动画关闭；新手教程（`StationGuide.vue`）的 Claude Code、Codex 配置与后台“使用密钥”弹窗一致，隐藏 CCS 导入按钮时不显示 CC Switch；常见问题（`StationFaq.vue`）的报错与网关返回一致；核对首页和页尾中继站、接入插画、远景、FAQ 天线和中英文文案。检查 `StationDial.vue` 星盘跟随与点按收讯、邮箱聚焦、密码光圈闭合、明文半开、发送邮件时的信封；检查手机宽度和深色模式。运行 `HomeView.compact`、`AuthLayout`、`RegisterView`、`station-transition` 测试。 |
 | `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
+
+### 2026-12-20 · v0.2.30-seerCat.2 主题更新
+
+- `ui-theme` 在 `frontend/src/assets/station/` 保留 12 张新版 WebP。打包前核对桌面与手机首页、登录光圈、接入流程和 FAQ 三个收讯状态，确认旧图层不再进入构建产物。
+- `fork-update` 将 `backend/cmd/server/VERSION` 设为 `0.2.30-seerCat.2`，沿用上游 `v0.2.30`。核对[中文发布说明](docs/releases/v0.2.30-seerCat.2.md)，并分别用 `.1` 和 `.2` 验证更新提示。
 
 ### 2026-12-17 · v0.2.30-seerCat.1 同步复核
 

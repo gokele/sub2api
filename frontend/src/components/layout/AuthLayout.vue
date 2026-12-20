@@ -1,18 +1,9 @@
-<!-- SEERCAT-CUSTOM(ui-theme): counter scene shared by every sign-in page; slots stay upstream-compatible. -->
+<!-- SEERCAT-CUSTOM(ui-theme): orbital relay shared by every sign-in page; slots stay upstream-compatible. -->
 <template>
   <div class="station-auth">
     <div class="scene" aria-hidden="true">
-      <img :src="artRest" alt="" />
-      <transition name="station-fade">
-        <img v-if="scene !== 'rest'" :src="artWave" alt="" />
-      </transition>
-      <transition name="station-fade">
-        <img v-if="scene === 'mail'" class="mail" :src="artMail" alt="" />
-      </transition>
-      <img v-for="(src, name) in faces" v-show="face === name" :key="name" class="face" :src="src" alt="" />
-      <i class="glow" style="left: 30.2%; top: 23.3%; width: 13%"></i>
-      <i class="glow" style="left: 70.4%; top: 23.3%; width: 13%; animation-delay: -1.3s"></i>
-      <i class="glow" style="left: 72.5%; top: 49.7%; width: 8%; animation-delay: -2s"></i>
+      <img :src="authArt" alt="" />
+      <StationDial class="aperture" :mode="dialMode" />
     </div>
 
     <header class="top">
@@ -29,8 +20,8 @@
         ref="cardRef"
         class="station-card"
         :class="{ wide }"
-        @focusin="updateFace"
-        @focusout="updateFaceSoon"
+        @focusin="updateFieldMode"
+        @focusout="fieldMode = null"
         @mousedown="keepFieldFocus"
         @click="handleCardClick"
       >
@@ -49,19 +40,15 @@ let mountedLayouts = 0
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
-import artRest from '@/assets/station/auth.webp'
-import artWave from '@/assets/station/auth-wave.webp'
-import artMail from '@/assets/station/auth-mail.webp'
-import faceLook from '@/assets/station/auth-look.webp'
-import faceClosed from '@/assets/station/auth-closed.webp'
-import facePeek from '@/assets/station/auth-peek.webp'
+import StationDial from '@/components/station/StationDial.vue'
+import authArt from '@/assets/station/auth.webp'
 import '@/styles/station.css'
 
-withDefaults(defineProps<{ wide?: boolean; scene?: 'rest' | 'wave' | 'mail' }>(), {
+const props = withDefaults(defineProps<{ wide?: boolean; scene?: 'rest' | 'wave' | 'mail' }>(), {
   wide: false,
   scene: 'rest'
 })
@@ -78,28 +65,24 @@ const siteSubtitle = computed(() => {
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 const currentYear = computed(() => new Date().getFullYear())
 
-type Face = '' | 'look' | 'closed' | 'peek'
-const faces = { look: faceLook, closed: faceClosed, peek: facePeek }
-const face = ref<Face>('')
+const sceneModes = { rest: 'idle', wave: 'ready', mail: 'mail' } as const
+const fieldMode = ref<'focus' | 'closed' | 'partial' | null>(null)
+const dialMode = computed(() => fieldMode.value ?? sceneModes[props.scene])
 const cardRef = ref<HTMLElement | null>(null)
 
-// Email: look down. Password: eyes closed. Password shown: peek with one eye.
-function updateFace() {
+function updateFieldMode() {
   const field = document.activeElement
   if (!(field instanceof HTMLInputElement) || !cardRef.value?.contains(field) || field.type === 'checkbox') {
-    face.value = ''
+    fieldMode.value = null
   } else if (field.type === 'password') {
-    face.value = 'closed'
+    fieldMode.value = 'closed'
   } else {
-    face.value = field.autocomplete.includes('password') ? 'peek' : 'look'
+    fieldMode.value = field.autocomplete.includes('password') ? 'partial' : 'focus'
   }
 }
 
-let focusTimer: ReturnType<typeof setTimeout> | undefined
-function updateFaceSoon() {
-  clearTimeout(focusTimer)
-  focusTimer = setTimeout(updateFace, 30)
-}
+// A successful submission can remove the focused input without firing focusout.
+watch(() => props.scene, updateFieldMode, { flush: 'post' })
 
 // The show/hide eye button sits next to its password field: keep the caret there.
 // Uses the event path because toggling replaces the clicked icon before the event bubbles here.
@@ -117,32 +100,17 @@ async function handleCardClick(event: MouseEvent) {
   if (!field) return
   await nextTick()
   field.focus()
-  updateFace()
-}
-
-let blinkTimer: ReturnType<typeof setTimeout> | undefined
-function scheduleBlink() {
-  blinkTimer = setTimeout(() => {
-    if (face.value === '') {
-      face.value = 'closed'
-      clearTimeout(focusTimer)
-      focusTimer = setTimeout(updateFace, 130)
-    }
-    scheduleBlink()
-  }, 3000 + Math.random() * 3000)
+  updateFieldMode()
 }
 
 onMounted(() => {
   mountedLayouts += 1
   document.body.classList.add('station-theme')
   appStore.fetchPublicSettings()
-  updateFace()
-  if (window.matchMedia?.('(prefers-reduced-motion: no-preference)')?.matches) scheduleBlink()
+  updateFieldMode()
 })
 
 onBeforeUnmount(() => {
-  clearTimeout(focusTimer)
-  clearTimeout(blinkTimer)
   mountedLayouts -= 1
   if (mountedLayouts === 0) document.body.classList.remove('station-theme')
 })
@@ -151,7 +119,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .station-auth {
   --art-h: max(56.25vw, 110vh, 640px);
-  --counter-y: max(300px, 42vh);
+  --counter-y: max(300px, 42vh, calc(var(--art-h) * .38));
   position: relative;
   min-height: 100vh;
   overflow: hidden;
@@ -166,28 +134,16 @@ onBeforeUnmount(() => {
   transform: translateX(-50%);
 }
 .scene > img { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; }
-.scene > img.mail { inset: 24.4444% auto auto 53.75%; width: 12.1875%; height: 25.5556%; }
-.scene > img.face {
-  --oval: radial-gradient(closest-side, #000 86%, transparent);
-  inset: 27.6667% auto auto 43.75%;
-  width: 11.4375%;
-  height: 13.6667%;
-  -webkit-mask: var(--oval);
-  mask: var(--oval);
+.scene > .aperture {
+  position: absolute;
+  left: 50%;
+  top: 35%;
+  width: 9.4%;
+  height: auto;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
 }
 .scene::after { position: absolute; inset: 0; background: linear-gradient(transparent 72%, #0d0d12 98%); content: ''; }
-.glow {
-  position: absolute;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(#ff8a2b88, #ff6a0030 45%, transparent 70%);
-  mix-blend-mode: screen;
-  transform: translate(-50%, -50%);
-  animation: flicker 3.4s infinite alternate;
-}
-@keyframes flicker { 0% { opacity: 0.35; } 18% { opacity: 0.75; } 24% { opacity: 0.4; } 60% { opacity: 0.9; } 100% { opacity: 0.5; } }
-.station-fade-enter-active, .station-fade-leave-active { transition: opacity 0.45s; }
-.station-fade-enter-from, .station-fade-leave-to { opacity: 0; }
 
 .top {
   position: relative;
@@ -250,6 +206,6 @@ onBeforeUnmount(() => {
   .page-switch :deep(> *) { padding: 8px 14px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .glow, .station-card { animation: none; }
+  .station-card { animation: none; }
 }
 </style>

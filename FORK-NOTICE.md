@@ -2,6 +2,13 @@
 
 本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30)。上游提交为 [bbdd6de93](https://github.com/Wei-Shaw/sub2api/commit/bbdd6de93857a7c3c1a678488f9a963ba4406896)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
 
+<!-- SEERCAT-CUSTOM(ui-theme) -->
+## 2026-12-20 · v0.2.30-seerCat.2 · 轨道中继站
+
+本版沿用上游正式版 [v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30) 的提交 [bbdd6de93](https://github.com/Wei-Shaw/sub2api/commit/bbdd6de93857a7c3c1a678488f9a963ba4406896)。本次更新仅涉及主题、测试、版本和文档，无需数据库迁移。详见[中文发布说明](docs/releases/v0.2.30-seerCat.2.md)。
+
+默认首页和登录类页面使用轨道中继站、星盘和地面天线。首页星盘可以接收电台消息，密码框聚焦时光圈随显示状态变化，展开常见问题时天线会回应。同步时按[维护规则](AGENTS.md)的 `ui-theme` 项检查桌面和手机布局、键盘操作与减少动态效果。站点图标仍由后台配置。
+
 <!-- SEERCAT-CUSTOM(fork-update) -->
 ## 2026-12-17 · v0.2.30-seerCat.1
 

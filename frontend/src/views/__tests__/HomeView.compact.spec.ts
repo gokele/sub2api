@@ -111,6 +111,44 @@ describe('HomeView compact mode', () => {
     expect(wrapper.find('.terminal-container').exists()).toBe(true)
   })
 
+  // SEERCAT-CUSTOM(ui-theme): both controls stay usable with motion disabled.
+  it('cycles through relay messages and restarts the dismissal timer', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountHome()
+    try {
+      const button = wrapper.get('button.relay')
+      const dial = button.get('.station-dial')
+      expect(dial.attributes('data-mode')).toBe('idle')
+      await button.trigger('click')
+      expect(dial.attributes('data-mode')).toBe('ready')
+      expect(wrapper.get('output').text()).toMatch(/^station\.talk\./)
+      await vi.advanceTimersByTimeAsync(3000)
+      await button.trigger('click')
+      await vi.advanceTimersByTimeAsync(600)
+      expect(wrapper.get('output').text()).toBe('station.talk.endpoint')
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(wrapper.get('output').text()).toBe('')
+      expect(dial.attributes('data-mode')).toBe('idle')
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('tracks the open FAQ without flashing in reduced motion', async () => {
+    const wrapper = mountHome()
+    const dish = wrapper.get('.dunes')
+    const question = wrapper.get('#faq-group')
+    expect(dish.attributes('data-mode')).toBe('idle')
+    await question.trigger('click')
+    expect(question.attributes('aria-expanded')).toBe('true')
+    expect(dish.attributes('data-mode')).toBe('track')
+    await question.trigger('click')
+    expect(question.attributes('aria-expanded')).toBe('false')
+    expect(dish.attributes('data-mode')).toBe('idle')
+    wrapper.unmount()
+  })
+
   it('links unauthenticated visitors to login', () => {
     expect(compactDestination(mountHome({ compact_home_enabled: true }))).toBe('/login')
   })

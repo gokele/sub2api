@@ -1,26 +1,31 @@
 // SEERCAT-CUSTOM(ui-theme)
 export default {
   station: {
-    artAlt: 'A space cat on duty behind the counter of an orbital supply station',
+    artAlt: 'A relay station with golden rings in orbit above a planet',
     backHome: 'Back to home',
     nav: { steps: 'How it works', guide: 'Guide', faq: 'FAQ' },
-    night: { line1: 'Open all night,', line2: 'fully stocked', hello: 'Still coding?' },
-    morning: { line1: 'Good morning,', line2: 'we are open', hello: 'Fill up, then get to work.' },
-    noon: { line1: 'Lunchtime,', line2: 'still serving', hello: 'Had lunch yet?' },
-    afternoon: { line1: 'Good afternoon,', line2: 'come on in', hello: 'What can I get you?' },
-    evening: { line1: 'Good evening,', line2: 'open tonight', hello: 'Done for the day?' },
-    intro: 'One key for Claude, GPT, Gemini and Grok. Pay only for what you use.',
+    headline: 'One API,',
+    emphasis: 'many models',
+    intro: 'Use one key for Claude, GPT, Gemini and Grok. Pay only for what you use.',
     getKey: 'Get a key',
     seeGuide: 'Read the guide',
     endpoint: 'Endpoint',
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Copy manually',
-    pokeCat: 'Say hello to the space cat',
-    talk: { full: 'Energy cells are full.', swap: 'Account down? I will swap it.', key: 'Keep your key safe.', meow: 'Meow.' },
+    tune: 'Receive the next radio message',
+    talk: {
+      night: 'Night shift here. Take a break after this one.',
+      morning: 'Good morning. Welcome to the orbital relay.',
+      day: 'Orbital relay here. Welcome aboard.',
+      evening: 'Good evening. Your signal came through.',
+      endpoint: 'Copy the API endpoint below.',
+      group: 'Choose a model group when creating your key.',
+      key: 'Keep your API key out of source control.'
+    },
     steps: {
-      title: 'Four supplies and you are ready to go',
-      lead: 'Four steps from sign-up to your first request.',
+      title: 'Connect in four steps',
+      lead: 'From sign-up to your first request.',
       ticket: 'Boarding pass',
       ticketDesc: 'Sign up with your email and open the console.',
       energy: 'Energy cell',
@@ -73,7 +78,7 @@ export default {
       }
     },
     faq: {
-      artAlt: 'A waving cat standing on alien dunes',
+      artAlt: 'A radio telescope receiving a signal on the dunes',
       title: 'Common questions',
       group: {
         q: 'Which group should my key use?',
@@ -116,12 +121,12 @@ export default {
         a: 'Check your spam folder and the address you entered. If both look right, wait a moment and send it again.'
       }
     },
-    end: { title1: 'The station is open,', title2: 'come on in' },
+    end: { title1: 'Ready to connect?', title2: 'Send your first request' },
     pass: {
       title: 'Boarding pass',
       newcomer: 'New passenger',
       route: 'Route',
-      routeValue: 'Ground → Station',
+      routeValue: 'Ground → Orbital relay',
       date: 'Boarding date',
       stamp: 'CLEARED'
     }

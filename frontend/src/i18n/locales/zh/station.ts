@@ -1,26 +1,31 @@
 // SEERCAT-CUSTOM(ui-theme)
 export default {
   station: {
-    artAlt: '太空猫在轨道补给站的柜台后值班',
+    artAlt: '金色轨道环绕着一座悬浮在行星上空的信号中继站',
     backHome: '返回首页',
-    nav: { steps: '补给流程', guide: '新手教程', faq: '常见问题' },
-    night: { line1: '深夜也营业的', line2: '模型补给站', hello: '还在写代码？' },
-    morning: { line1: '早上好，', line2: '补给站开门了', hello: '先补满，再开工。' },
-    noon: { line1: '中午好，', line2: '补给站不午休', hello: '吃饭了吗？' },
-    afternoon: { line1: '下午好，', line2: '补给站开着呢', hello: '要补给什么？' },
-    evening: { line1: '晚上好，', line2: '今晚照常营业', hello: '今天忙完了吗？' },
-    intro: '一把密钥接入 Claude、GPT、Gemini 和 Grok。按量计费，用多少付多少。',
+    nav: { steps: '接入流程', guide: '新手教程', faq: '常见问题' },
+    headline: '一个接口，',
+    emphasis: '调用多种模型',
+    intro: '用同一把密钥连接 Claude、GPT、Gemini 和 Grok，按实际用量付费。',
     getKey: '领取密钥',
     seeGuide: '看新手教程',
     endpoint: '接口地址',
     copy: '复制',
     copied: '已复制',
     copyFailed: '请手动复制',
-    pokeCat: '和太空猫打招呼',
-    talk: { full: '能量罐刚充满。', swap: '有账号掉线？我来换一个。', key: '密钥记得收好。', meow: '喵。' },
+    tune: '接收下一条电台消息',
+    talk: {
+      night: '夜班电台收到信号。写完这一段，记得休息。',
+      morning: '早上好。欢迎接入轨道中继站。',
+      day: '这里是轨道中继站，欢迎接入。',
+      evening: '晚上好。轨道电台收到你的信号了。',
+      endpoint: '接口地址就在下方，点击即可复制。',
+      group: '创建密钥时，选好要调用的模型分组。',
+      key: '请妥善保管密钥，别把它提交到代码仓库。'
+    },
     steps: {
-      title: '领齐四件补给，就能出发',
-      lead: '从注册到开工，一共四步。',
+      title: '四步接入模型',
+      lead: '从注册账号到发出第一次请求。',
       ticket: '登船证',
       ticketDesc: '用邮箱注册账号，进入控制台。',
       energy: '能量罐',
@@ -73,7 +78,7 @@ export default {
       }
     },
     faq: {
-      artAlt: '挥手的小猫站在星球沙丘上',
+      artAlt: '沙丘上的射电望远镜正在接收信号',
       title: '常见问题',
       group: {
         q: '创建密钥时，分组怎么选？',
@@ -116,12 +121,12 @@ export default {
         a: '先看看垃圾邮件，再检查邮箱有没有填错。都没问题的话，等一会儿重新发送。'
       }
     },
-    end: { title1: '补给站开着，', title2: '进来坐坐' },
+    end: { title1: '准备好了吗？', title2: '发出第一次请求' },
     pass: {
       title: '登船证',
       newcomer: '新乘客',
       route: '航线',
-      routeValue: '地面 → 补给站',
+      routeValue: '地面 → 轨道中继站',
       date: '登船日期',
       stamp: '准予登船'
     }

@@ -3,48 +3,55 @@
   <div ref="homeRef" class="station-home">
     <header class="top" :class="{ solid: scrolled }">
       <div class="wrap">
-      <span class="brand"><img :src="siteLogo || '/logo.svg'" alt="Logo" /><span>{{ siteName }}</span></span>
-      <nav class="sections">
-        <a href="#steps" :aria-current="current === 'steps' || undefined" @click.prevent="scrollTo('steps')">{{ t('station.nav.steps') }}</a>
-        <a href="#guide" :aria-current="current === 'guide' || undefined" @click.prevent="scrollTo('guide')">{{ t('station.nav.guide') }}</a>
-        <a href="#faq" :aria-current="current === 'faq' || undefined" @click.prevent="scrollTo('faq')">{{ t('station.nav.faq') }}</a>
-      </nav>
-      <div class="actions dark">
-        <LocaleSwitcher />
-        <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" :title="t('home.viewDocs')" :aria-label="t('home.viewDocs')">
-          <Icon name="book" size="md" />
-        </a>
-        <router-link v-if="showModelPlaza" to="/model-plaza" :title="t('nav.modelPlaza')" :aria-label="t('nav.modelPlaza')">
-          <Icon name="grid" size="md" />
-        </router-link>
-        <router-link class="enter" :to="isAuthenticated ? dashboardPath : '/login'">
-          {{ isAuthenticated ? t('home.dashboard') : t('home.login') }}
-        </router-link>
-      </div>
+        <span class="brand"><img :src="siteLogo || '/logo.svg'" alt="Logo" /><span>{{ siteName }}</span></span>
+        <nav class="sections">
+          <a href="#steps" :aria-current="current === 'steps' || undefined" @click.prevent="scrollTo('steps')">{{ t('station.nav.steps') }}</a>
+          <a href="#guide" :aria-current="current === 'guide' || undefined" @click.prevent="scrollTo('guide')">{{ t('station.nav.guide') }}</a>
+          <a href="#faq" :aria-current="current === 'faq' || undefined" @click.prevent="scrollTo('faq')">{{ t('station.nav.faq') }}</a>
+        </nav>
+        <div class="actions dark">
+          <LocaleSwitcher />
+          <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" :title="t('home.viewDocs')" :aria-label="t('home.viewDocs')">
+            <Icon name="book" size="md" />
+          </a>
+          <router-link v-if="showModelPlaza" to="/model-plaza" :title="t('nav.modelPlaza')" :aria-label="t('nav.modelPlaza')">
+            <Icon name="grid" size="md" />
+          </router-link>
+          <router-link class="enter" :to="isAuthenticated ? dashboardPath : '/login'">
+            {{ isAuthenticated ? t('home.dashboard') : t('home.login') }}
+          </router-link>
+        </div>
       </div>
     </header>
 
-    <section ref="heroRef" class="hero" @pointermove="trackPointer">
+    <section ref="heroRef" class="hero" @pointermove="trackPointer" @pointerleave="resetPointer">
       <div class="art">
         <div ref="panRef" class="pan">
-          <img :src="artHero" :alt="t('station.artAlt')" fetchpriority="high" />
-          <img v-for="(src, name) in eyes" v-show="gaze === name" :key="name" class="eyes" :src="src" alt="" />
-          <i class="glow" style="left: 49.6%; top: 42.8%; width: 15%; aspect-ratio: 1"></i>
-          <i class="glow" style="left: 90%; top: 42.6%; width: 15%; aspect-ratio: 1; animation-delay: -1.3s"></i>
-          <i class="glow" style="left: 69.2%; top: 18%; width: 24%; aspect-ratio: 1.8; animation-duration: 5s"></i>
-          <i class="glow" style="left: 90.8%; top: 68%; width: 9%; aspect-ratio: 1; animation-delay: -2s"></i>
-          <span class="steam"><i></i><i></i><i></i></span>
-          <button ref="catRef" type="button" class="cat" :aria-label="t('station.pokeCat')" @click="poke"></button>
-          <div :key="line" class="bubble" aria-live="polite">{{ lines[line] }}</div>
+          <picture>
+            <source media="(max-width: 900px)" :srcset="artHeroMobile" />
+            <img :src="artHero" :alt="t('station.artAlt')" fetchpriority="high" />
+          </picture>
+          <button
+            ref="relayRef"
+            type="button"
+            class="relay"
+            :aria-label="t('station.tune')"
+            :title="t('station.tune')"
+            @click="tune"
+          >
+            <StationDial :mode="broadcasting ? 'ready' : 'idle'" />
+          </button>
+          <output aria-live="polite">
+            <span v-if="broadcasting" :key="line" class="signal">{{ lines[line] }}</span>
+          </output>
         </div>
       </div>
-      <img class="art-mobile" :src="artHeroMobile" :alt="t('station.artAlt')" />
       <div class="shade"></div>
       <canvas ref="skyRef" aria-hidden="true"></canvas>
 
       <div class="wrap">
         <div class="say">
-          <h1><span>{{ t(`station.${shift}.line1`) }}</span><em>{{ t(`station.${shift}.line2`) }}</em></h1>
+          <h1><span>{{ t('station.headline') }}</span><em>{{ t('station.emphasis') }}</em></h1>
           <p>{{ siteSubtitle || t('station.intro') }}</p>
           <router-link class="go" :to="startPath">{{ startLabel }}</router-link>
           <a class="more" href="#guide" @click.prevent="scrollTo('guide')">{{ t('station.seeGuide') }}</a>
@@ -88,7 +95,13 @@
 
     <section class="end">
       <StationRidge class="end-ridge" />
-      <img :src="artHero" alt="" loading="lazy" data-drift />
+      <div class="end-art" data-drift aria-hidden="true">
+        <picture>
+          <source media="(max-width: 900px)" :srcset="artHeroMobile" />
+          <img :src="artHero" alt="" loading="lazy" />
+        </picture>
+        <StationDial class="end-dial" />
+      </div>
       <div class="wrap">
         <h2 data-reveal>{{ t('station.end.title1') }}<br />{{ t('station.end.title2') }}</h2>
         <router-link class="go" :to="startPath">{{ startLabel }}</router-link>
@@ -110,9 +123,7 @@ import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import Icon from '@/components/icons/Icon.vue'
 import artHero from '@/assets/station/hero.webp'
 import artHeroMobile from '@/assets/station/hero-mobile.webp'
-import eyesLeft from '@/assets/station/eyes-left.webp'
-import eyesRight from '@/assets/station/eyes-right.webp'
-import eyesClosed from '@/assets/station/eyes-closed.webp'
+import StationDial from './StationDial.vue'
 import artTicket from '@/assets/station/ticket.webp'
 import artEnergy from '@/assets/station/energy.webp'
 import artKey from '@/assets/station/key.webp'
@@ -173,49 +184,45 @@ function followScroll() {
   }) ?? ''
 }
 
-// Headline follows the visitor's local time.
-const shiftAt = (hour: number) =>
-  hour < 5 || hour >= 22 ? 'night' : hour < 11 ? 'morning' : hour < 14 ? 'noon' : hour < 18 ? 'afternoon' : 'evening'
-const shift = ref(shiftAt(new Date().getHours()))
+// The first transmission follows the visitor's local time. Later ones are API tips.
+const line = ref(-1)
+const broadcasting = ref(false)
+const lines = computed(() => {
+  const hour = new Date().getHours()
+  const greeting = hour < 5 || hour >= 22 ? 'night' : hour < 11 ? 'morning' : hour < 18 ? 'day' : 'evening'
+  return [greeting, 'endpoint', 'group', 'key'].map(name => t(`station.talk.${name}`))
+})
+let signalTimer: ReturnType<typeof setTimeout> | undefined
+function tune() {
+  line.value = (line.value + 1) % lines.value.length
+  broadcasting.value = true
+  clearTimeout(signalTimer)
+  signalTimer = setTimeout(() => (broadcasting.value = false), 3500)
+}
 
-// Cat
-type Gaze = 'ahead' | 'left' | 'right' | 'closed'
-const eyes = { left: eyesLeft, right: eyesRight, closed: eyesClosed }
-const look = ref<Gaze>('ahead')
-const blinking = ref(false)
-const gaze = computed<Gaze>(() => (blinking.value ? 'closed' : look.value))
-const line = ref(0)
-const lines = computed(() => [
-  t(`station.${shift.value}.hello`),
-  ...['full', 'swap', 'key', 'meow'].map((name) => t(`station.talk.${name}`))
-])
 const heroRef = ref<HTMLElement | null>(null)
 const panRef = ref<HTMLElement | null>(null)
-const catRef = ref<HTMLElement | null>(null)
+const relayRef = ref<HTMLButtonElement | null>(null)
 const skyRef = ref<HTMLCanvasElement | null>(null)
 const pointer = { x: 0, y: 0 }
 const drift = { x: 0, y: 0 }
 
 function trackPointer(event: PointerEvent) {
-  if (!animated || !catRef.value) return
+  if (!animated || !relayRef.value || event.pointerType === 'touch') return
   pointer.x = event.clientX / window.innerWidth - 0.5
   pointer.y = event.clientY / window.innerHeight - 0.5
-  const box = catRef.value.getBoundingClientRect()
-  const offset = event.clientX - box.left - box.width / 2
-  look.value = offset < -box.width * 0.7 ? 'left' : offset > box.width * 0.7 ? 'right' : 'ahead'
+  const box = relayRef.value.getBoundingClientRect()
+  const dx = event.clientX - box.left - box.width / 2
+  const dy = event.clientY - box.top - box.height / 2
+  const distance = Math.max(1, box.width, Math.hypot(dx, dy))
+  const style = relayRef.value.style
+  style.setProperty('--bearing', `${pointer.x * 100}deg`)
+  style.setProperty('--aim-x', `${dx / distance * 10}%`)
+  style.setProperty('--aim-y', `${dy / distance * 10}%`)
 }
-let blinkTimer: ReturnType<typeof setTimeout> | undefined
-function blink() {
-  blinking.value = true
-  clearTimeout(blinkTimer)
-  blinkTimer = setTimeout(() => {
-    blinking.value = false
-    if (animated) blinkTimer = setTimeout(blink, 2600 + Math.random() * 3200)
-  }, 140)
-}
-function poke() {
-  line.value = (line.value + 1) % lines.value.length
-  blink()
+function resetPointer() {
+  pointer.x = pointer.y = 0
+  for (const name of ['--bearing', '--aim-x', '--aim-y']) relayRef.value?.style.removeProperty(name)
 }
 
 // Steps and endpoint
@@ -263,18 +270,13 @@ async function copyEndpoint() {
 }
 
 let frame = 0
-let clock: ReturnType<typeof setInterval> | undefined
 let sky: ReturnType<typeof createSky> | undefined
 const resizeSky = () => sky?.resize()
 
 onMounted(() => {
-  clock = setInterval(() => (shift.value = shiftAt(new Date().getHours())), 60_000)
   followScroll()
   window.addEventListener('scroll', followScroll, { passive: true })
-  if (!animated) return
-  blinkTimer = setTimeout(blink, 3000)
-
-  if (!skyRef.value) return
+  if (!animated || !skyRef.value) return
   sky = createSky(skyRef.value)
   sky.resize()
   window.addEventListener('resize', resizeSky)
@@ -298,8 +300,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   window.removeEventListener('resize', resizeSky)
   window.removeEventListener('scroll', followScroll)
-  clearInterval(clock)
-  for (const timer of [blinkTimer, copyTimer]) clearTimeout(timer)
+  for (const timer of [signalTimer, copyTimer]) clearTimeout(timer)
 })
 </script>
 
@@ -337,19 +338,30 @@ onBeforeUnmount(() => {
 .art { position: absolute; top: 50%; right: 0; width: max(100vw, calc(var(--hero-h) * 1.7778)); aspect-ratio: 16/9; transform: translateY(-50%); animation: arrive 1.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes arrive { from { opacity: 0; scale: 1.1; } }
 .pan { position: absolute; inset: -1%; will-change: transform; }
-.pan > img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pan > img.eyes { inset: 31.7778% auto auto 56.125%; width: 25%; height: 38.6667%; }
-.glow { position: absolute; border-radius: 50%; background: radial-gradient(#ff8a2b88, #ff6a0030 45%, transparent 70%); mix-blend-mode: screen; pointer-events: none; transform: translate(-50%, -50%); animation: flicker 3.4s infinite alternate; }
-@keyframes flicker { 0% { opacity: 0.35; } 18% { opacity: 0.75; } 24% { opacity: 0.4; } 60% { opacity: 0.9; } 100% { opacity: 0.5; } }
-.steam { position: absolute; top: 60.8%; left: 78.1%; width: 1.6%; height: 8%; filter: blur(4px); transform: translateY(-100%); }
-.steam i { position: absolute; bottom: 0; left: 30%; width: 40%; height: 30%; border-radius: 50%; background: #fff6; opacity: 0; animation: steam 3.6s infinite ease-out; }
-.steam i:nth-child(2) { animation-delay: 1.2s; }
-.steam i:nth-child(3) { animation-delay: 2.4s; }
-@keyframes steam { 0% { opacity: 0; transform: none; } 20% { opacity: 0.6; } 100% { opacity: 0; transform: translate(70%, -270%) scale(2); } }
-.cat { position: absolute; top: 35%; left: 58.8%; width: 19%; height: 31%; border-radius: 50%; }
-.bubble { position: absolute; top: 46%; left: 56.6%; padding: 10px 18px; border-radius: 18px 18px 4px 18px; background: #f9eee4; box-shadow: 0 10px 30px #0008; color: #212025; font: 700 16px var(--station-round); white-space: nowrap; transform: translate(-50%, -100%); animation: pop 0.35s cubic-bezier(0.2, 1.3, 0.4, 1); }
-@keyframes pop { from { opacity: 0; transform: translate(-50%, -80%) scale(0.7); } }
-.art-mobile { display: none; }
+.pan picture img, .end-art img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.relay, .end-dial { position: absolute; top: 47.4%; left: 70%; width: 12.6%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
+.relay { cursor: pointer; transition: box-shadow .3s; }
+.relay:hover, .relay:focus-visible { box-shadow: 0 0 28px #61efff85, inset 0 0 18px #61efff50; }
+.relay > svg { width: 100%; }
+.signal {
+  position: absolute;
+  top: min(76%, calc(50% + var(--hero-h) * .32));
+  left: 70%;
+  width: max-content;
+  max-width: 36%;
+  padding: 9px 18px;
+  border: 1px solid #ffbd735c;
+  border-radius: 14px;
+  background: #10151bf2;
+  box-shadow: 0 6px 20px #0004;
+  color: #ffebd3;
+  text-align: center;
+  transform: translateX(-50%);
+  animation: tune-in .26s ease-out;
+  pointer-events: none;
+}
+.signal::before { display: inline-block; width: 6px; height: 6px; margin: 0 10px 2px 0; border-radius: 50%; background: #ffb56b; box-shadow: 0 0 10px #ff7a00; content: ''; }
+@keyframes tune-in { from { opacity: 0; translate: 0 8px; } }
 .shade, .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .shade { background: linear-gradient(90deg, #0c0c12e6, #0c0c1266 34%, transparent 52%), linear-gradient(#0c0c12b0, transparent 14%); }
 .hero-ridge { bottom: -1px; transform: scaleY(calc(1 + var(--exit, 0) * 0.9)); transform-origin: 50% 100%; }
@@ -372,7 +384,8 @@ onBeforeUnmount(() => {
 .enter { padding: 8px 22px; border-radius: 20px; background: #f9eee4; color: #212025; font-weight: 650; white-space: nowrap; }
 .enter:hover { background: #fff; }
 
-.say { position: relative; z-index: 4; max-width: 600px; padding-top: calc(76px + clamp(30px, var(--hero-h) * 0.12, 140px)); pointer-events: none; opacity: calc(1 - var(--exit, 0) * 1.5); transform: translateY(calc(var(--exit, 0) * 130px)); }
+.hero > .wrap { pointer-events: none; }
+.say { position: relative; z-index: 4; max-width: min(600px, 45vw); padding-top: calc(76px + clamp(30px, var(--hero-h) * 0.12, 140px)); pointer-events: none; opacity: calc(1 - var(--exit, 0) * 1.5); transform: translateY(calc(var(--exit, 0) * 130px)); }
 .say > * { pointer-events: auto; animation: rise 0.9s backwards cubic-bezier(0.2, 0.8, 0.2, 1); }
 .say > h1 { animation: none; }
 .say p { animation-delay: 0.35s; }
@@ -411,14 +424,15 @@ article > div { position: absolute; top: 24px; right: 24px; left: 30px; }
 article h3 { font: 700 28px var(--station-round); }
 article p { font-size: 16px; line-height: 1.55; }
 article.ticket, article.terminal { grid-column: span 7; }
-article.ticket { background: #df4e10; }
+article.ticket { background: #d65314; color: #210e06; }
+article.energy img, article.terminal img { object-position: 72% 100%; }
 article.terminal { background: #173c43; }
 article.key { color: #2b190c; }
 article.ticket img, article.terminal img { width: 76%; margin-left: auto; -webkit-mask: linear-gradient(90deg, transparent, #000 22%); mask: linear-gradient(90deg, transparent, #000 22%); }
 
 .end { position: relative; display: grid; align-items: center; height: clamp(520px, 44vw, 800px); overflow: hidden; }
 .end-ridge { top: -1px; transform: scaleY(-1); }
-.end > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72% 55%; transform: translateY(calc(var(--drift, 0) * 5%)) scale(calc(1.12 + var(--drift, 0) * 0.06)); }
+.end-art { position: absolute; right: 0; top: 50%; width: max(100%, 980px); aspect-ratio: 16/9; transform: translateY(calc(-50% + var(--drift, 0) * 4%)) scale(1.05); }
 .end::before { position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 74%, #0d0d12), linear-gradient(90deg, #0d0d12d9 14%, transparent 52%); content: ''; }
 .end .wrap { position: relative; z-index: 4; padding-top: 60px; }
 .end .go { margin-top: 26px; }
@@ -426,11 +440,18 @@ footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px;
 footer a:hover { color: #fff; }
 
 @media (max-width: 1060px) { .sections { display: none; } }
+@media (min-width: 901px) and (max-width: 1100px) {
+  article { height: 370px; }
+  .say p { max-width: 35vw; }
+  .endpoint { gap: 8px; }
+  .endpoint a { padding-inline: 10px; }
+}
 @media (max-width: 900px) {
   .station-home :deep(.wrap) { padding-inline: 20px; }
-  .hero { --hero-h: 700px; height: auto; padding-bottom: calc(150vw - 60px); }
-  .art { display: none; }
-  .art-mobile { position: absolute; bottom: 0; left: 0; display: block; width: 100%; -webkit-mask: linear-gradient(transparent, #000 16%); mask: linear-gradient(transparent, #000 16%); }
+  .hero { --hero-h: 700px; height: auto; padding-bottom: min(125vw, 750px); }
+  .art { inset: auto auto 0 50%; width: min(150%, 900px); aspect-ratio: 1; transform: translateX(-50%); mask: linear-gradient(transparent, #000 21%); }
+  .relay, .end-dial { top: 53.8%; left: 50%; width: 16.8%; }
+  .signal { top: 21%; left: 50%; max-width: 90vw; font-size: 14px; }
   .shade { background: none; }
   .top > .wrap { gap: 10px; }
   .say { max-width: none; padding-top: 98px; }
@@ -443,14 +464,29 @@ footer a:hover { color: #fff; }
   .station-home :deep(.scene-head) { height: 410px; padding-top: 96px; }
   .station-home :deep(.scene-head p) { font-size: 16px; }
   .end { height: 560px; align-items: end; padding-bottom: 60px; }
-  .end::before { background: linear-gradient(transparent 30%, #0d0d12 82%); }
+  .end-art { top: 29%; left: 50%; width: max(100%, 590px); aspect-ratio: 1; translate: -50% 0; }
+  .end::before { background: linear-gradient(transparent 36%, #0d0d12 75%); }
   .grid-steps { gap: 14px; }
-  .grid-steps article { grid-column: 1/-1; height: 330px; }
+  .grid-steps article { grid-column: 1/-1; height: max(330px, 75vw); }
   .grid-steps article img { width: 100%; -webkit-mask: none; mask: none; }
   article > div { top: 18px; left: 22px; }
+  article h3 { font-size: 24px; }
+  article p { font-size: 15px; line-height: 1.45; }
+}
+@media (min-width: 640px) and (max-width: 900px) {
+  .grid-steps article { grid-column: span 6; height: max(330px, 39vw); }
+  .say { max-width: 568px; margin: auto; }
+}
+@media (max-width: 370px) {
+  .brand { gap: 6px; font-size: 17px; }
+  .brand img { width: 32px; height: 32px; }
+  .enter { padding-inline: 14px; }
+  .more { margin-left: 14px; }
+  .go { padding-inline: 21px; }
+  .signal { padding-block: 5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .glow, .steam i, .bubble, .art, .dock, .say > *, .say h1 > * { animation: none; }
-  .go, article, article::after, .endpoint a, article img, .top, .sections a::after { transition: none; }
+  .signal, .art, .dock, .say > *, .say h1 > * { animation: none; }
+  .relay, .go, article, article::after, .endpoint a, article img, .top, .sections a::after { transition: none; }
 }
 </style>
