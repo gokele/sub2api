@@ -16,7 +16,15 @@
 | `oauth-env` | 检查 Gemini CLI、Antigravity 的授权与刷新流程、部署示例与后台提示。只从运行环境读取对应的 OAuth 客户端凭据。检查同步差异、测试和最终二进制中没有内置凭据。 |
 | `gpt63-persistent` | OpenAI 账号的 `extra.openai_gpt63_persistent_compat`，默认关闭。核对新增、编辑、批量编辑（勾选、筛选全量、默认保持、混选拒绝）、调度快照、中英文文案、HTTP、SSE、Chat、WebSocket 首帧和后续帧、透传与 HTTP 桥接。按实际出站模型判断，保留分组上限和拒绝策略。失败事件的 `gpt63_persistent` 只能携带固定枚举和布尔值，禁止增加原始请求字段。 |
 | `ui-theme` | 2026-12-20，首页和登录类页面的“轨道中继站”外观，后台不受影响。入口为 `components/station/`、`components/layout/AuthLayout.vue`、`styles/station.css`、`assets/station/`、`i18n/locales/{zh,en}/station.ts`；`HomeView.vue` 的默认首页、`RegisterView.vue` 的票根与分栏、登录页的第三方按钮分组、找回和重设密码页的 `scene`。同步后核对自定义首页、精简首页、站点名和图标、注册开关、验证码、用户协议、第三方登录、模型价格开关仍有效；首页与登录类页面之间的过渡（`router/stationTransition.ts`，在 `main.ts` 安装，只作用于这几个路径）不影响其他路由和登录跳转；系统开启“减少动态效果”时全部动画关闭；新手教程（`StationGuide.vue`）的 Claude Code、Codex 配置与后台“使用密钥”弹窗一致，隐藏 CCS 导入按钮时不显示 CC Switch；常见问题（`StationFaq.vue`）的报错与网关返回一致；核对首页和页尾中继站、接入插画、远景、FAQ 天线和中英文文案。检查 `StationDial.vue` 星盘跟随与点按收讯、邮箱聚焦、密码光圈闭合、明文半开、发送邮件时的信封；检查手机宽度和深色模式。运行 `HomeView.compact`、`AuthLayout`、`RegisterView`、`station-transition` 测试。 |
+| `config-path` | 2026-12-21，`backend/cmd/server/{main,config_path}.go` 在 CLI、安装检查、主进程启动前查找启动路径旁已有的 `config.yaml`。`backend/internal/setup/setup.go` 识别数据目录外已存在的显式配置文件。显式 `CONFIG_FILE` 或 `DATA_DIR` 优先，缺失时保留原有查找规则。用 `TestAdjacentConfig` 验证跨工作目录、显式覆盖、安装检测、重载端口、超时与错误路径。 |
 | `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
+
+### 2026-12-21 · v0.2.31-seerCat.1 同步复核
+
+- `config-path` 在安装目录和工作目录放置不同的配置，分别用主进程、单进程和显式路径启动。核对安装向导、监听端口和热重载，已指定配置的实例继续使用原设置。
+- `fork-update` 核对 `backend/cmd/server/VERSION`、[中文发布说明](docs/releases/v0.2.31-seerCat.1.md)、`deploy/install.sh` 的下载、备份和主进程检测。运行 `TestUpdateServicePerformUpdate`、`TestGracefulSupervisor` 与 `VersionBadge.restart`。失败保护测试需等每次探测日志出现后再切换测试配置。核对上一版 `0.2.30-seerCat.3` 能发现新版本且本版无重复提示。
+- `gpt63-persistent` 在 `openai_gpt63_persistent_compat_test.go` 运行 `TestGPT63PersistentAPIKeyVideoReadPayload`，在 `BulkEditAccountModal.spec.ts` 确认混选 OAuth 和 API Key 时视频选项与推理开关互不覆盖。复核调度缓存与 `TestAccountRepoSuite/TestBulkUpdate_GPT63AndVideoOverrides`。在临时数据库验证迁移 253 保留原有 4K 价格、8K 缺省值、更新和清空。
+- `seo` 与 `ui-theme` 在构建后运行 `go test -tags='embed unit' ./internal/web`。核对 `embed_on.go` 与 `seo_test.go` 中首页元数据、robots 与 sitemap 仍优先处理，丢失的静态资源返回 404 和 no-store。检查前端路由切换与热升级刷新。运行 `bash tools/check-seercat.sh` 检查 OAuth 凭据及更新源。
 
 ### 2026-12-20 · v0.2.30-seerCat.3 登录双栏与站点 SEO
 

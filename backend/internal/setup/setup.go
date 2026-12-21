@@ -168,6 +168,14 @@ func NeedsSetup() bool {
 		return false
 	}
 
+	// SEERCAT-CUSTOM(config-path): an explicit config can live outside DATA_DIR.
+	// Check it before opening the wizard, without redirecting installation writes.
+	if path := strings.TrimSpace(os.Getenv("CONFIG_FILE")); path != "" {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			return false
+		}
+	}
+
 	// Check 1: Config file must not exist
 	if _, err := os.Stat(GetConfigFilePath()); !os.IsNotExist(err) {
 		return false // Config exists, no setup needed

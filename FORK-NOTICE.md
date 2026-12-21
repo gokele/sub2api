@@ -1,6 +1,16 @@
 # Sub2API · SeerCat 自维护版
 
-本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30)。上游提交为 [bbdd6de93](https://github.com/Wei-Shaw/sub2api/commit/bbdd6de93857a7c3c1a678488f9a963ba4406896)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.31](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.31)。上游提交为 [eb78a3370](https://github.com/Wei-Shaw/sub2api/commit/eb78a3370021d777dba47b3c5774e8165c49eea3)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+
+<!-- SEERCAT-CUSTOM(config-path) SEERCAT-CUSTOM(fork-update) SEERCAT-CUSTOM(gpt63-persistent) SEERCAT-CUSTOM(seo) -->
+## 2026-12-21 · v0.2.31-seerCat.1 · 同步热升级与同目录配置
+
+从 [v0.2.30](https://github.com/Wei-Shaw/sub2api/commit/bbdd6de93857a7c3c1a678488f9a963ba4406896) 同步到 [v0.2.31](https://github.com/Wei-Shaw/sub2api/commit/eb78a3370021d777dba47b3c5774e8165c49eea3)。上一份 Linux amd64 安装包为 [v0.2.30-seerCat.3](https://github.com/gokele/sub2api/releases/tag/v0.2.30-seerCat.3)。首次切换到新版需要普通重启。新增迁移 253，为分组增加可空的 8K 图片单价。详见[中文发布说明](docs/releases/v0.2.31-seerCat.1.md)。
+
+- 当未指定配置文件和数据目录时，在安装检查和主进程绑定端口前自动选择启动程序旁已有的 `config.yaml`。工作进程继承相同路径，宝塔可沿用可执行文件的绝对路径作为启动命令。
+- 合并上游进程热重载、二进制预检和后台重启轮询。保留自有版本比较、下载源与校验规则。安装脚本先验证下载，再替换备份和程序，避免覆盖仍在运行的文件。
+- 保留 GPT-6.3 兼容、OAuth 环境凭据、轨道中继站和首页 SEO。新增视频读取请求的推理强度测试，复核缺失前端资源的 404 响应和首页缓存隔离。
+- 验证步骤见[维护规则](AGENTS.md)。在隔离的 PostgreSQL 和 Redis 上检查 253 迁移、原有定价、批量修改和调度缓存。发布后核对前一版与本版的在线更新结果及安装包 SHA-256。
 
 <!-- SEERCAT-CUSTOM(seo) SEERCAT-CUSTOM(ui-theme) SEERCAT-CUSTOM(fork-update) -->
 ## 2026-12-20 · v0.2.30-seerCat.3 · 首页搜索与分享、登录双栏

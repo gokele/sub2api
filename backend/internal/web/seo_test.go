@@ -215,6 +215,21 @@ func TestSEOConcurrentInvalidation(t *testing.T) {
 	assert.Same(t, updated, current)
 }
 
+// SEERCAT-CUSTOM(seo): legacy mode must not serve a raw index.html when
+// resolving embedded files and local overrides.
+func TestSEOLegacyFallback(t *testing.T) {
+	router := gin.New()
+	router.Use(ServeEmbeddedFrontend())
+	for _, path := range []string{"/", "/index.html", "/home", "/login"} {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		assert.Equal(t, http.StatusOK, w.Code, path)
+		assert.Equal(t, "noindex", w.Header().Get("X-Robots-Tag"), path)
+		assert.Contains(t, w.Body.String(), `name="robots" content="noindex"`, path)
+		assertNoStoreHTMLHeaders(t, w.Header())
+	}
+}
+
 func TestSEOEmbeddedTemplate(t *testing.T) {
 	p := &seoProvider{}
 	p.settings = map[string]string{"site_name": "SeerCat"}

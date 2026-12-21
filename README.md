@@ -15,6 +15,10 @@ SeerCat 由 [gokele](https://github.com/gokele) 基于 [Sub2API](https://github.
 
 本仓库跟进上游正式版本，单独发布 Linux amd64 安装包。管理界面已经编译进 `sub2api`，部署时无需单独安装前端。
 
+## 宝塔启动与热升级
+
+从 v0.2.31-seerCat.1 开始，未指定配置路径的实例会优先读取可执行文件旁的 `config.yaml`。旧版本首次升级需要普通重启。启动新版后，Linux 默认支持热升级。详见[升级注意事项](docs/releases/v0.2.31-seerCat.1.md)。
+
 ## 从这里开始
 
 | 你的环境 | 下一步 |
@@ -47,7 +51,7 @@ SeerCat 由 [gokele](https://github.com/gokele) 基于 [Sub2API](https://github.
 
 ### 独立发布与更新
 
-版本号沿用上游的三段版本号，再追加 SeerCat 修订号。例如 [v0.2.30-seerCat.1](docs/releases/v0.2.30-seerCat.1.md) 表示基于上游 `v0.2.30` 的首个自维护版本。每次发布都在本地构建，提供单文件安装包和 SHA-256 校验文件。
+版本号沿用上游的三段版本号，再追加 SeerCat 修订号。例如 [v0.2.31-seerCat.1](docs/releases/v0.2.31-seerCat.1.md) 表示基于上游 `v0.2.31` 的首个自维护版本。每次发布都在本地构建，提供单文件安装包和 SHA-256 校验文件。
 
 > **Google OAuth 迁移提醒**
 >
@@ -59,7 +63,7 @@ SeerCat 由 [gokele](https://github.com/gokele) 基于 [Sub2API](https://github.
 - [各版本的修改说明](FORK-NOTICE.md) · 功能范围、默认值与兼容性
 - [开发与本地发布](DEV_GUIDE.md) · 从源码编译、运行测试和发布中文版本说明
 - [维护规则](AGENTS.md) · 同步上游正式版时如何保留自定义改动
-- [支付配置](docs/PAYMENT_CN.md) · [插件开发](docs/PLUGIN_DEVELOPMENT.md) · [上游中文文档](https://github.com/Wei-Shaw/sub2api/blob/v0.2.30/README_CN.md)
+- [支付配置](docs/PAYMENT_CN.md) · [插件开发](docs/PLUGIN_DEVELOPMENT.md) · [上游中文文档](https://github.com/Wei-Shaw/sub2api/blob/v0.2.31/README_CN.md)
 
 ## 来源与许可
 

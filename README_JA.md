@@ -11,7 +11,7 @@ SeerCat は [Sub2API](https://github.com/Wei-Shaw/sub2api) を基に [gokele](ht
 
 移行前にデータベース、設定、データディレクトリ、実行ファイルをバックアップしてください。既存の鍵と `DATA_DIR` はそのまま使用します。Gemini CLI または Antigravity の OAuth を使う場合は、[環境変数の一覧](README_CN.md#google-oauth)を確認してください。
 
-移行後は管理画面のバージョン表示から更新を確認できます。インストールを承認し、プロセス管理ツールで再起動を確認してください。
+移行後は管理画面のバージョン表示から更新を確認できます。v0.2.30 からの初回更新には通常の再起動が必要です。v0.2.31-seerCat.1 以降、Linux では標準でホットアップグレードが使用できます。`CONFIG_FILE` と `DATA_DIR` がどちらも未設定の場合、実行ファイルと同じディレクトリの `config.yaml` が優先されます。
 
 ## GPT-6.3 Astra の互換設定
 
@@ -19,7 +19,7 @@ SeerCat は [Sub2API](https://github.com/Wei-Shaw/sub2api) を基に [gokele](ht
 
 一括編集の初期値は「変更なし」です。HTTP または SSE の Responses リクエストが失敗した場合は、上流イベントの `gpt63_persistent` で送信時の推論強度を確認できます。
 
-[変更履歴](FORK-NOTICE.md) · [ローカルビルド](DEV_GUIDE.md) · [上流の日本語ドキュメント](https://github.com/Wei-Shaw/sub2api/blob/v0.2.30/README_JA.md)
+[変更履歴](FORK-NOTICE.md) · [ローカルビルド](DEV_GUIDE.md) · [上流の日本語ドキュメント](https://github.com/Wei-Shaw/sub2api/blob/v0.2.31/README_JA.md)
 
 Copyright (c) 2026 Wesley Liddick
 

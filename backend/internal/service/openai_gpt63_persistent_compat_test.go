@@ -192,6 +192,56 @@ func TestGPT63PersistentForwardedUsage(t *testing.T) {
 	}
 }
 
+// SEERCAT-CUSTOM(gpt63-persistent): video_read applies the account switch and
+// group policy to the outbound model before uploading the referenced file.
+func TestGPT63PersistentAPIKeyVideoReadPayload(t *testing.T) {
+	const astra = "gpt-6.3-astra"
+	const other = "gpt-5.4"
+	gateway := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig()}
+	for _, tc := range []struct {
+		name, requested, mapped string
+		enabled, passthrough    bool
+		ceiling, overLimit      string
+		wantModel, wantEffort   string
+	}{
+		{"mapped to Astra", other, astra, true, false, "", "", astra, "persistent"},
+		{"switch off", other, astra, false, false, "", "", astra, "disabled"},
+		{"mapped away from Astra", astra, other, true, false, "", "", other, "disabled"},
+		{"passthrough ignores mapping", other, astra, true, true, "", "", other, "disabled"},
+		{"passthrough Astra", astra, other, true, true, "", "", astra, "persistent"},
+		{"group ceiling", other, astra, true, false, "high", ReasoningEffortOverLimitDowngrade, astra, "high"},
+		{"group denial", other, astra, true, false, "high", ReasoningEffortOverLimitDeny, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			account := rawChatCompletionsTestAccount()
+			account.Credentials["model_mapping"] = map[string]any{tc.requested: tc.mapped}
+			account.Extra = map[string]any{
+				CodexVideoReadBridgeExtraKey:   true,
+				openAIGPT63PersistentCompatKey: tc.enabled,
+				"openai_passthrough":           tc.passthrough,
+			}
+			original := fmt.Sprintf(`{"model":%q,"reasoning":{"effort":"disabled"},
+				"tools":[{"type":"video_read","execution":"server"}],
+				"input":[{"type":"message","role":"user","content":[{"type":"input_video_reference","execution":"server","file_id":"file-local"}]}]}`, tc.requested)
+			body := []byte(original)
+			billing, upstream := resolveOpenAIForwardMappedModels(account, tc.requested, false)
+			ctx := WithOpenAIReasoningEffortPolicy(context.Background(), tc.ceiling, nil, tc.overLimit)
+			wire, _, _, _, model, err := gateway.prepareOpenAIAPIKeyVideoReadPayload(ctx, account, body, tc.requested, billing, upstream)
+			require.Equal(t, original, string(body))
+			if tc.overLimit == ReasoningEffortOverLimitDeny {
+				require.True(t, IsReasoningEffortPolicyDenied(err))
+				require.Empty(t, wire)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.wantModel, model)
+			require.Equal(t, tc.wantModel, gjson.GetBytes(wire, "model").Str)
+			require.Equal(t, tc.wantEffort, gjson.GetBytes(wire, "reasoning.effort").Str)
+			require.Equal(t, "file-local", gjson.GetBytes(wire, "input.0.content.0.file_id").Str)
+		})
+	}
+}
+
 func TestGPT63PersistentRelayForward(t *testing.T) {
 	const model = "gpt-6.3-astra"
 	for _, tc := range []struct {

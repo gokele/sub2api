@@ -26,6 +26,7 @@ bash -n tools/seercat-package.sh
 (
   cd frontend
   ./node_modules/.bin/vitest run --maxWorkers=4 --minWorkers=1 \
+    src/components/common/__tests__/VersionBadge.restart.spec.ts \
     src/components/common/__tests__/VersionBadge.spec.ts \
     src/api/__tests__/admin.system.rollback.spec.ts \
     src/i18n/__tests__/localeKeyCompleteness.spec.ts \
