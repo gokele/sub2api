@@ -836,18 +836,20 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			requestView = newOpenAIRequestView(body)
 		}
 	}
-	// SEERCAT-CUSTOM(gpt63-persistent): keep the actual rewrite outcome for failed attempts.
+	// SEERCAT-CUSTOM(gpt63-persistent): only explicit HTTP compact requests
+	// can switch models. Keep early policy checks for regular requests and WS.
 	persistentOps := gpt63PersistentAttempt{ctx: ctx, c: c, account: account}
-	if cappedBody, changed, policyErr := enforceOpenAIGPT63PersistentCeilingFromContext(ctx, account, upstreamModel, body); policyErr != nil {
-		if IsReasoningEffortPolicyDenied(policyErr) {
-			writeOpenAIReasoningEffortPolicyDeniedResponse(c, policyErr)
+	compactPolicy := wsDecision.Transport != OpenAIUpstreamTransportResponsesWebsocketV2 &&
+		account.IsOpenAI() && isExplicitOpenAICompactRequest(c, body)
+	if !compactPolicy {
+		body, err = persistentOps.outboundBody(upstreamModel, body)
+		if err != nil {
+			return nil, err
 		}
-		return nil, policyErr
-	} else if changed {
-		persistentOps.policyChanged = true
-		body = cappedBody
-		requestView = newOpenAIRequestView(body)
-		reqBody = nil
+		if persistentOps.policyChanged {
+			requestView = newOpenAIRequestView(body)
+			reqBody = nil
+		}
 	}
 	// Run after orphan-output filtering and all request-map rebuilds so a
 	// compaction trigger cannot remain ahead of surviving history items.
@@ -1140,18 +1142,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		return nil, wsErr
 	}
 
-	reasoningEffort := extractOpenAIReasoningEffortFromView(requestView, upstreamModel, billingModel, originalModel)
-	// 国产模型默认 effort 补充：此处 reqModel 已被 mapping 重写为 billingModel。
-	reasoningEffort = ApplyThinkingEnabledFallback(reasoningEffort, body, reqModel)
-	reasoningEffortValue := ""
-	if reasoningEffort != nil {
-		reasoningEffortValue = *reasoningEffort
-	}
-	firstOutputTimeout := time.Duration(0)
-	if reqStream && account.Platform == PlatformOpenAI {
-		firstOutputTimeout = s.openAIFirstOutputTimeout(reasoningEffortValue)
-	}
-
 	httpInvalidEncryptedContentRetryTried := false
 	compactModelFallbackRetried := false
 	agentTaskRecoveryTried := false
@@ -1163,6 +1153,35 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	defer persistentOps.finish()
 	for {
 		persistentOps.finish()
+		// SEERCAT-CUSTOM(gpt63-persistent): keep body and requestView as the
+		// retry base. Usage and first-output timeout follow this attempt.
+		wireBody := body
+		if compactPolicy {
+			wireBody, err = persistentOps.outboundBody(upstreamModel, body)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if compactModelFallbackRetried {
+			beginUpstreamResponseModelObservation(c)
+		}
+		var reasoningEffort *string
+		if compactPolicy && persistentOps.policyChanged {
+			reasoningEffort = extractOpenAIReasoningEffortFromBody(wireBody, upstreamModel, billingModel, originalModel)
+		} else {
+			reasoningEffort = extractOpenAIReasoningEffortFromView(requestView, upstreamModel, billingModel, originalModel)
+		}
+		// 国产模型默认 effort 补充：此处 reqModel 已被 mapping 重写为 billingModel。
+		reasoningEffort = ApplyThinkingEnabledFallback(reasoningEffort, wireBody, reqModel)
+		reasoningEffortValue := ""
+		if reasoningEffort != nil {
+			reasoningEffortValue = *reasoningEffort
+		}
+		firstOutputTimeout := time.Duration(0)
+		if reqStream && account.Platform == PlatformOpenAI {
+			firstOutputTimeout = s.openAIFirstOutputTimeout(reasoningEffortValue)
+		}
+
 		// Build upstream request
 		upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
 		var headerGuard *openAIFirstOutputHeaderGuard
@@ -1172,7 +1191,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			)
 		}
 		syncOpenAIResponsesInstructionsEchoRaw(c, requestView.HasInstructions, requestView.InstructionsRaw)
-		upstreamReq, err := s.buildUpstreamRequest(upstreamCtx, c, account, body, token, reqStream, promptCacheKey, isCodexCLI)
+		upstreamReq, err := s.buildUpstreamRequest(upstreamCtx, c, account, wireBody, token, reqStream, promptCacheKey, isCodexCLI)
 		if headerGuard == nil {
 			releaseUpstreamCtx()
 		}
@@ -1195,7 +1214,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		// retry below can prove this attempt wrote nothing (keepalive comments are
 		// excluded, matching the first-output failover accounting).
 		attemptOutputSizeBefore := OpenAICompactKeepaliveAdjustedWrittenSize(c)
-		persistentOps.start(upstreamReq, body)
+		persistentOps.start(upstreamReq, wireBody)
 		resp, err := s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
 		if headerGuard != nil && headerGuard.stopHeaderWait() {
@@ -1346,7 +1365,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 					!shouldDisable && account.IsPoolMode() && (account.IsPoolModeRetryableStatus(resp.StatusCode) || isOpenAITransientProcessingError(resp.StatusCode, upstreamMsg, respBody)),
 				)
 			}
-			return s.handleErrorResponse(ctx, resp, c, account, body, resolveOpenAIErrorSchedulingModel(billingModel, upstreamModel))
+			return s.handleErrorResponse(ctx, resp, c, account, wireBody, resolveOpenAIErrorSchedulingModel(billingModel, upstreamModel))
 		}
 		defer func() { _ = resp.Body.Close() }()
 
@@ -1421,7 +1440,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 							!shouldDisable && account.IsPoolMode() && (account.IsPoolModeRetryableStatus(compactResp.StatusCode) || isOpenAITransientProcessingError(compactResp.StatusCode, signal.message, compactBody)),
 						)
 					}
-					return s.handleErrorResponse(ctx, compactResp, c, account, body, resolveOpenAIErrorSchedulingModel(billingModel, upstreamModel))
+					return s.handleErrorResponse(ctx, compactResp, c, account, wireBody, resolveOpenAIErrorSchedulingModel(billingModel, upstreamModel))
 				}
 				return nil, err
 			}

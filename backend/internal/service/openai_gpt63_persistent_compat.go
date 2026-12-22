@@ -61,3 +61,15 @@ func rewriteGPT63PersistentForAccount(account *Account, model string, body []byt
 	}
 	return out, changed, nil
 }
+
+// SEERCAT-CUSTOM(gpt63-persistent): a compact retry may switch models in
+// either direction. Apply the model policy to the wire only, so retry edits
+// (e.g. removing rejected fields) never inherit the previous model's effort.
+func (a *gpt63PersistentAttempt) outboundBody(model string, body []byte) ([]byte, error) {
+	out, changed, err := enforceOpenAIGPT63PersistentCeilingFromContext(a.ctx, a.account, model, body)
+	if IsReasoningEffortPolicyDenied(err) {
+		writeOpenAIReasoningEffortPolicyDeniedResponse(a.c, err)
+	}
+	a.policyChanged = changed
+	return out, err
+}

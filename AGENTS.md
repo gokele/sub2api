@@ -19,6 +19,11 @@
 | `config-path` | 2026-12-21，`backend/cmd/server/{main,config_path}.go` 在 CLI、安装检查、主进程启动前查找启动路径旁已有的 `config.yaml`。`backend/internal/setup/setup.go` 识别数据目录外已存在的显式配置文件。显式 `CONFIG_FILE` 或 `DATA_DIR` 优先，缺失时保留原有查找规则。用 `TestAdjacentConfig` 验证跨工作目录、显式覆盖、安装检测、重载端口、超时与错误路径。 |
 | `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
 
+### 2026-12-22 · v0.2.32-seerCat.2 压缩重试
+
+- `gpt63-persistent` 在 `openai_gateway_forward.go`、`openai_gateway_passthrough.go` 和 `openai_gpt63_persistent_compat.go` 中按压缩请求每次实际出站的模型执行兼容与分组策略。换模型时用已清理的请求重新计算，保持历史配置不变。同步时复核 `openai_compact_fallback.go` 的重试条件、次数和输出前限制。运行 `TestGPT63PersistentCompactFallback` 与 `TestGPT63PersistentCompactAfterRejectedField`，检查双向切换、降档和拒绝、用量记录、失败诊断、连续重试及流式响应的模型记录。
+- `fork-update` 沿用上游 `v0.2.32`，将 `backend/cmd/server/VERSION` 设为 `0.2.32-seerCat.2`。核对[中文发布说明](docs/releases/v0.2.32-seerCat.2.md)、Linux amd64 单文件包和独立校验文件，检查上一版 `.1` 能检测到更新，当前版 `.2` 不重复提示。
+
 ### 2026-12-22 · v0.2.32-seerCat.1 同步复核
 
 - `gpt63-persistent` 复核 `openai_gateway_{forward,passthrough,request_body}.go` 的占位工具清理、重试和上游模型记录。运行 `openai_gpt63_persistent_diagnostics_test.go` 的 `TestGPT63PersistentPassthroughMaxToolCallsRetry`。在模拟上游明确拒绝 `max_tool_calls` 后检查两次出站均保持 `persistent`、真实工具与 `tool_choice` 不变，只有最终失败留下脱敏诊断。

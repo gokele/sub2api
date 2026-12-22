@@ -257,17 +257,18 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 	if policyModel == "" {
 		policyModel = reqModel
 	}
-	// SEERCAT-CUSTOM(gpt63-persistent): use the same diagnostics as normal Responses.
+	// SEERCAT-CUSTOM(gpt63-persistent): keep the normal policy order unless
+	// a compact retry could change the model.
 	persistentOps := gpt63PersistentAttempt{ctx: ctx, c: c, account: account}
-	if cappedBody, changed, ceilingErr := enforceOpenAIGPT63PersistentCeilingFromContext(ctx, account, policyModel, body); ceilingErr != nil {
-		if IsReasoningEffortPolicyDenied(ceilingErr) {
-			writeOpenAIReasoningEffortPolicyDeniedResponse(c, ceilingErr)
+	compactPolicy := account.IsOpenAI() && isExplicitOpenAICompactRequest(c, body)
+	if !compactPolicy {
+		body, err = persistentOps.outboundBody(policyModel, body)
+		if err != nil {
+			return nil, err
 		}
-		return nil, ceilingErr
-	} else if changed {
-		persistentOps.policyChanged = true
-		body = cappedBody
-		reasoningEffort = extractOpenAIReasoningEffortFromBody(body, policyModel, reqModel)
+		if persistentOps.policyChanged {
+			reasoningEffort = extractOpenAIReasoningEffortFromBody(body, policyModel, reqModel)
+		}
 	}
 	updatedBody, policyErr := s.applyOpenAIFastPolicyToBody(ctx, account, policyModel, body)
 	if policyErr != nil {
@@ -377,19 +378,28 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		if actualModel == "" {
 			actualModel = strings.TrimSpace(reqModel)
 		}
+		// SEERCAT-CUSTOM(gpt63-persistent): keep retry edits independent of the wire effort.
+		wireBody := body
+		if compactPolicy {
+			wireBody, err = persistentOps.outboundBody(actualModel, body)
+			if err != nil {
+				return nil, err
+			}
+			reasoningEffort = extractOpenAIReasoningEffortFromBody(wireBody, actualModel, reqModel)
+		}
 		upstreamPassthroughModel = actualModel
 		beginUpstreamResponseModelObservation(c)
 		SetOpsUpstreamModel(c, actualModel)
 		upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
 		syncOpenAIResponsesInstructionsEcho(c, body)
-		upstreamReq, buildErr := s.buildUpstreamRequestOpenAIPassthrough(upstreamCtx, c, account, body, token)
+		upstreamReq, buildErr := s.buildUpstreamRequestOpenAIPassthrough(upstreamCtx, c, account, wireBody, token)
 		releaseUpstreamCtx()
 		if buildErr != nil {
 			return nil, buildErr
 		}
 
 		upstreamStart := time.Now()
-		persistentOps.start(upstreamReq, body)
+		persistentOps.start(upstreamReq, wireBody)
 		resp, err = s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
 		if err != nil {
@@ -439,9 +449,9 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 			// 5xx 应先触发多账号 failover，且此时尚未写入下游响应。
 			// probeBody 已在上方任务探测时读取过一次，直接复用避免重复读取。
 			if shouldFailoverOpenAIPassthroughResponse(account, resp.StatusCode, probeBody) {
-				return nil, s.handleFailoverErrorResponsePassthrough(ctx, resp, c, account, body, probeBody)
+				return nil, s.handleFailoverErrorResponsePassthrough(ctx, resp, c, account, wireBody, probeBody)
 			}
-			return nil, s.handleErrorResponsePassthrough(ctx, resp, c, account, body, probeBody)
+			return nil, s.handleErrorResponsePassthrough(ctx, resp, c, account, wireBody, probeBody)
 		}
 
 		if mapping, ok := openAIResponsesClientToolMapping(c); ok && isEventStreamResponse(resp.Header) {
@@ -473,9 +483,9 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 					_ = resp.Body.Close()
 					compactResp, compactBody := openAICompactFallbackErrorResponse(resp, signal)
 					if shouldFailoverOpenAIPassthroughResponse(account, compactResp.StatusCode, compactBody) {
-						return nil, s.handleFailoverErrorResponsePassthrough(ctx, compactResp, c, account, body, compactBody)
+						return nil, s.handleFailoverErrorResponsePassthrough(ctx, compactResp, c, account, wireBody, compactBody)
 					}
-					return nil, s.handleErrorResponsePassthrough(ctx, compactResp, c, account, body, compactBody)
+					return nil, s.handleErrorResponsePassthrough(ctx, compactResp, c, account, wireBody, compactBody)
 				}
 				_ = resp.Body.Close()
 				return nil, handleErr
@@ -499,9 +509,9 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 					_ = resp.Body.Close()
 					compactResp, compactBody := openAICompactFallbackErrorResponse(resp, signal)
 					if shouldFailoverOpenAIPassthroughResponse(account, compactResp.StatusCode, compactBody) {
-						return nil, s.handleFailoverErrorResponsePassthrough(ctx, compactResp, c, account, body, compactBody)
+						return nil, s.handleFailoverErrorResponsePassthrough(ctx, compactResp, c, account, wireBody, compactBody)
 					}
-					return nil, s.handleErrorResponsePassthrough(ctx, compactResp, c, account, body, compactBody)
+					return nil, s.handleErrorResponsePassthrough(ctx, compactResp, c, account, wireBody, compactBody)
 				}
 				_ = resp.Body.Close()
 				return nil, handleErr

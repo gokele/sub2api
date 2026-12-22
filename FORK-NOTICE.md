@@ -3,6 +3,15 @@
 本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32)。上游提交为 [998890b2d](https://github.com/Wei-Shaw/sub2api/commit/998890b2d8841464191cea06a297b27d39adb2f6)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
 
 <!-- SEERCAT-CUSTOM(gpt63-persistent) SEERCAT-CUSTOM(fork-update) -->
+## 2026-12-22 · v0.2.32-seerCat.2 · 修复上下文压缩切换模型后的推理参数
+
+沿用上游 [v0.2.32](https://github.com/Wei-Shaw/sub2api/commit/998890b2d8841464191cea06a297b27d39adb2f6)。上一份 Linux amd64 安装包为 [v0.2.32-seerCat.1](https://github.com/gokele/sub2api/releases/tag/v0.2.32-seerCat.1)。配置、数据库和兼容开关默认值保持不变。详见[中文发布说明](docs/releases/v0.2.32-seerCat.2.md)。
+
+- OpenAI 普通转发和自动透传都从已清理的压缩请求生成本次出站内容。切换模型后重新检查分组上限和账号兼容开关，避免沿用上一轮转换结果或重新发送上游已拒绝的字段。
+- 分开记录两次尝试的诊断信息。用量记录采用最后一次出站的推理强度，普通转发同步更新首个输出的超时设置，避免把第一次失败响应的模型记为最终模型。
+- 按[维护规则](AGENTS.md)运行压缩重试回归测试，核对 HTTP、SSE、缓冲 SSE、API Key、OAuth、降档和拒绝策略以及多轮配置更新。
+
+<!-- SEERCAT-CUSTOM(gpt63-persistent) SEERCAT-CUSTOM(fork-update) -->
 ## 2026-12-22 · v0.2.32-seerCat.1 · Claude 5.6、Codex 重试与用量分页
 
 从 [v0.2.31](https://github.com/Wei-Shaw/sub2api/commit/eb78a3370021d777dba47b3c5774e8165c49eea3) 同步到 [v0.2.32](https://github.com/Wei-Shaw/sub2api/commit/998890b2d8841464191cea06a297b27d39adb2f6)。上一份 Linux amd64 安装包为 [v0.2.31-seerCat.1](https://github.com/gokele/sub2api/releases/tag/v0.2.31-seerCat.1)。本次没有新增数据库迁移。Claude 5.6 预设、组合分组错误规则、兜底价格与 MiniMax 白名单见[中文发布说明](docs/releases/v0.2.32-seerCat.1.md)。

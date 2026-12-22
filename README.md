@@ -37,6 +37,9 @@ SeerCat 由 [gokele](https://github.com/gokele) 基于 [Sub2API](https://github.
 
 这个开关默认关闭。开启后，仅对匹配的 GPT-6.3 Astra 请求将推理强度从 `disabled` 转为 `persistent`。分组的推理强度上限和拒绝策略仍然优先。
 
+<!-- SEERCAT-CUSTOM(gpt63-persistent) -->
+从 [v0.2.32-seerCat.2](docs/releases/v0.2.32-seerCat.2.md) 开始，上下文压缩失败后如果切换模型重试，网关会按新模型重新判断是否转换。切回其他模型时不会沿用网关为 Astra 写入的 `persistent`。
+
 | 操作范围 | 后台入口 |
 | --- | --- |
 | 只修改指定账号 | 勾选账号 → 批量编辑账号 → 选择「开启」或「关闭」 |
