@@ -1,6 +1,15 @@
 # Sub2API · SeerCat 自维护版
 
-本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.31](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.31)。上游提交为 [eb78a3370](https://github.com/Wei-Shaw/sub2api/commit/eb78a3370021d777dba47b3c5774e8165c49eea3)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32)。上游提交为 [998890b2d](https://github.com/Wei-Shaw/sub2api/commit/998890b2d8841464191cea06a297b27d39adb2f6)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+
+<!-- SEERCAT-CUSTOM(gpt63-persistent) SEERCAT-CUSTOM(fork-update) -->
+## 2026-12-22 · v0.2.32-seerCat.1 · Claude 5.6、Codex 重试与用量分页
+
+从 [v0.2.31](https://github.com/Wei-Shaw/sub2api/commit/eb78a3370021d777dba47b3c5774e8165c49eea3) 同步到 [v0.2.32](https://github.com/Wei-Shaw/sub2api/commit/998890b2d8841464191cea06a297b27d39adb2f6)。上一份 Linux amd64 安装包为 [v0.2.31-seerCat.1](https://github.com/gokele/sub2api/releases/tag/v0.2.31-seerCat.1)。本次没有新增数据库迁移。Claude 5.6 预设、组合分组错误规则、兜底价格与 MiniMax 白名单见[中文发布说明](docs/releases/v0.2.32-seerCat.1.md)。
+
+- 在 OpenAI HTTP 透传路径保留每次上游尝试的实际模型记录与 GPT-6.3 转换诊断。补充 `TestGPT63PersistentPassthroughMaxToolCallsRetry`，验证上游拒绝工具调用次数限制后能删除该参数，第二次请求仍按账号设置发送推理强度，诊断不包含提示词或密钥。
+- 同步后台用量分页、用户余额和会话刷新修复。核对组合分组未匹配自定义规则时的默认行为。保留现有首页、登录页、同目录配置优先级、OAuth 环境凭据和自有更新源。
+- 按[维护规则](AGENTS.md)验证前后端、临时 PostgreSQL 的快速分页和 Redis 调度缓存。构建后验证嵌入首页、安装包文件清单与校验值，再用本版和上一版的更新客户端核对发布结果。
 
 <!-- SEERCAT-CUSTOM(config-path) SEERCAT-CUSTOM(fork-update) SEERCAT-CUSTOM(gpt63-persistent) SEERCAT-CUSTOM(seo) -->
 ## 2026-12-21 · v0.2.31-seerCat.1 · 同步热升级与同目录配置

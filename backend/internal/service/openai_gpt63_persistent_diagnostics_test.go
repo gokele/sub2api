@@ -68,6 +68,44 @@ func TestGPT63PersistentFailureDiagnostics(t *testing.T) {
 	}
 }
 
+// SEERCAT-CUSTOM(gpt63-persistent): API key passthrough keeps max_tool_calls
+// until explicitly rejected. Only the terminal attempt should report an error.
+func TestGPT63PersistentPassthroughMaxToolCallsRetry(t *testing.T) {
+	const original = `{"model":"gpt-6.3-astra","stream":false,"input":"private-prompt-123",
+		"reasoning":{"effort":"disabled"},"max_tool_calls":2,
+		"tools":[null,{"type":"none"},{"type":"web_search"}],"tool_choice":"none"}`
+	body := []byte(original)
+	account := newOpenAIRejectedFieldTestAccount()
+	account.Extra["openai_passthrough"] = true
+	account.Extra[openAIGPT63PersistentCompatKey] = true
+	upstream := &httpUpstreamRecorder{responses: []*http.Response{
+		newOpenAIRejectedFieldTestResponse(http.StatusBadRequest, `{"error":{"code":"unsupported_parameter","message":"Unsupported parameter: max_tool_calls","param":"max_tool_calls"}}`),
+		newOpenAIRejectedFieldTestResponse(http.StatusBadRequest, `{"error":{"code":"invalid_prompt","message":"invalid_prompt"}}`),
+	}}
+	req := newOpenAIRejectedFieldTestContext(body)
+	_, err := newOpenAIRejectedFieldTestService(upstream).Forward(t.Context(), req, account, body)
+	require.Error(t, err)
+	require.Equal(t, original, string(body))
+	require.Len(t, upstream.bodies, 2)
+	require.Equal(t, int64(2), gjson.GetBytes(upstream.bodies[0], "max_tool_calls").Int())
+	require.False(t, gjson.GetBytes(upstream.bodies[1], "max_tool_calls").Exists())
+	for _, sent := range upstream.bodies {
+		require.Equal(t, "gpt-6.3-astra", gjson.GetBytes(sent, "model").Str)
+		require.Equal(t, "persistent", gjson.GetBytes(sent, "reasoning.effort").Str)
+		require.JSONEq(t, `[{"type":"web_search"}]`, gjson.GetBytes(sent, "tools").Raw)
+		require.Equal(t, "none", gjson.GetBytes(sent, "tool_choice").Str)
+	}
+	events := req.MustGet(OpsUpstreamErrorsKey).([]*OpsUpstreamErrorEvent)
+	require.Len(t, events, 1)
+	require.True(t, events[0].Passthrough)
+	require.Equal(t, "invalid_prompt", events[0].Message)
+	require.Equal(t, &gpt63PersistentDiagnostics{Enabled: true, Effort: "persistent", Converted: true}, events[0].GPT63Persistent)
+	payload := marshalOpsUpstreamErrors(events)
+	require.NotNil(t, payload)
+	require.NotContains(t, *payload, "private-prompt-123")
+	require.NotContains(t, *payload, "sk-test")
+}
+
 func TestGPT63PersistentDiagnosticIsolation(t *testing.T) {
 	account := rawChatCompletionsTestAccount()
 	c := adaptiveProtocolTestContext("/v1/responses", nil)

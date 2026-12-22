@@ -19,7 +19,7 @@ SeerCat は [Sub2API](https://github.com/Wei-Shaw/sub2api) を基に [gokele](ht
 
 一括編集の初期値は「変更なし」です。HTTP または SSE の Responses リクエストが失敗した場合は、上流イベントの `gpt63_persistent` で送信時の推論強度を確認できます。
 
-[変更履歴](FORK-NOTICE.md) · [ローカルビルド](DEV_GUIDE.md) · [上流の日本語ドキュメント](https://github.com/Wei-Shaw/sub2api/blob/v0.2.31/README_JA.md)
+[変更履歴](FORK-NOTICE.md) · [ローカルビルド](DEV_GUIDE.md) · [上流の日本語ドキュメント](https://github.com/Wei-Shaw/sub2api/blob/v0.2.32/README_JA.md)
 
 Copyright (c) 2026 Wesley Liddick
 
