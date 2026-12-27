@@ -88,6 +88,9 @@ AI Studio 沿用 `GEMINI_OAUTH_CLIENT_ID` 和 `GEMINI_OAUTH_CLIENT_SECRET`。刷
 
 ## 后台在线更新
 
+<!-- SEERCAT-CUSTOM(fork-update) -->
+升级到 [v0.2.33-seerCat.1](docs/releases/v0.2.33-seerCat.1.md) 前，请备份数据库并核对风控设置。非生图的 OpenAI 上游安全拒绝默认计入自动封号次数。需要只留记录时，可开启「上游安全拒绝 / 护栏策略不计入封号次数」。此开关也适用于网络安全策略和 Claude 护栏。迁移 254 会更新用量表的图片尺寸约束，允许写入 8K 记录。
+
 点击管理后台的版本号，检查更新，阅读本版变更。备份后确认安装，再点击重启。更新程序会从 `gokele/sub2api` 下载安装包并校验 SHA-256，旧程序保存在同目录的 `sub2api.backup`。
 
 从 v0.2.30 及更早版本首次升级时，旧进程会退出，需要进程管理器重新拉起。若宝塔显示已停止，请先确认端口没有其他进程占用，再从原 Go 项目启动。

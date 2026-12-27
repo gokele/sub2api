@@ -176,18 +176,19 @@ func TestGPT63PersistentForwardedUsage(t *testing.T) {
 	require.Equal(t, "persistent", gjson.GetBytes(wire, "input.1.reasoning.effort").Str)
 	var parsed map[string]any
 	require.NoError(t, json.Unmarshal(wire, &parsed))
-	high := "high"
+	high, persistent := "high", ReasoningEffortPersistent
 	for _, tc := range []struct {
 		upstream, requested string
 		want                *string
 	}{
-		{astra, "public", nil},
+		{astra, "public", &persistent},
 		{"gpt-6.2-astra", astra, &high},
 	} {
 		t.Run(tc.upstream, func(t *testing.T) {
 			require.Equal(t, tc.want, extractOpenAIReasoningEffortFromView(newOpenAIRequestView(wire), tc.upstream, tc.requested))
 			require.Equal(t, tc.want, extractOpenAIReasoningEffortFromBody(wire, tc.upstream, tc.requested))
 			require.Equal(t, tc.want, extractOpenAIReasoningEffort(parsed, tc.upstream, tc.requested))
+			require.Equal(t, tc.want, ExtractResponsesReasoningEffortFromBody(wire, tc.upstream, tc.requested))
 		})
 	}
 }

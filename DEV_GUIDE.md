@@ -19,13 +19,13 @@ pnpm --dir frontend install --frozen-lockfile
 
 ## 同步与版本号
 
-只跟进 [Wei-Shaw/sub2api 正式版](https://github.com/Wei-Shaw/sub2api/releases/latest)。按照[维护规则](AGENTS.md)对比两次正式发布的文件差异，把需要的变更应用到自有分支。保留原项目署名和许可证，复核所有 `SEERCAT-CUSTOM` 标记。
+只跟进 [Wei-Shaw/sub2api 正式版](https://github.com/Wei-Shaw/sub2api/releases/latest)。按照[维护规则](AGENTS.md)对比两次正式发布的文件差异，完整同步正式版差异，预检失败或遇到功能取舍时先请维护者确认。保留原项目署名和许可证，复核所有 `SEERCAT-CUSTOM` 标记。
 
 每次发布前同步以下三处。
 
-1. `backend/cmd/server/VERSION` 填写不带 `v` 的版本，例如 `0.2.32-seerCat.1`。相同基线递增修订号，新基线从 `.1` 开始。
+1. `backend/cmd/server/VERSION` 填写不带 `v` 的版本，例如 `0.2.33-seerCat.1`。相同基线递增修订号，新基线从 `.1` 开始。
 2. `FORK-NOTICE.md` 记录上游正式标签、提交、修改日期、影响范围和验证方法。
-3. 在 `docs/releases/` 新建与发布标签同名的 Markdown 文件，例如 [v0.2.32-seerCat.1.md](docs/releases/v0.2.32-seerCat.1.md)。首行以 `# ` 开头，包含中文标题和完整标签，第二行留空，之后是中文正文。说明用户能做什么、如何升级、哪些设置需要手动调整。附上本版源码、修改记录和许可证链接。
+3. 在 `docs/releases/` 新建与发布标签同名的 Markdown 文件，例如 [v0.2.33-seerCat.1.md](docs/releases/v0.2.33-seerCat.1.md)。首行以 `# ` 开头，包含中文标题和完整标签，第二行留空，之后是中文正文。说明用户能做什么、如何升级、哪些设置需要手动调整。附上本版源码、修改记录和许可证链接。
 
 ## 本地检查与构建
 
@@ -93,4 +93,4 @@ bash tools/seercat-package.sh
 
 ## 参考资料
 
-[上游开发笔记](https://github.com/Wei-Shaw/sub2api/blob/v0.2.32/DEV_GUIDE.md)保留了 Windows 本地环境、Ent 代码生成和测试桩等常见问题。涉及仓库地址、分支同步或发布的操作，以本页和本仓库维护规则为准。
+[上游开发笔记](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/DEV_GUIDE.md)保留了 Windows 本地环境、Ent 代码生成和测试桩等常见问题。涉及仓库地址、分支同步或发布的操作，以本页和本仓库维护规则为准。

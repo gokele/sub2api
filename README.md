@@ -46,6 +46,8 @@ SeerCat 由 [gokele](https://github.com/gokele) 基于 [Sub2API](https://github.
 | 修改全部匹配账号 | 筛选 OpenAI → 批量更新 → 核对跨页总数后提交 |
 | 保留每个账号原有的设置 | 选择「保持不变」 |
 
+从 [v0.2.33-seerCat.1](docs/releases/v0.2.33-seerCat.1.md) 开始，用量记录会显示 GPT-6.3 的 Persistent 档位。即使账号兼容开关关闭，Astra 请求中的 `disabled` 也可以显示为 Persistent。确认是否改写了发给上游的参数，请查看失败请求的 `converted` 和 `effort` 字段。
+
 ### 查看失败请求的出站参数
 
 在「运维监控 → 错误详情 → 诊断载荷 → 上游事件」查看 `gpt63_persistent`。其中 `enabled` 表示账号开关，`converted` 表示本次是否执行了改写，`effort` 表示出站推理强度。
@@ -54,7 +56,7 @@ SeerCat 由 [gokele](https://github.com/gokele) 基于 [Sub2API](https://github.
 
 ### 独立发布与更新
 
-版本号沿用上游的三段版本号，再追加 SeerCat 修订号。例如 [v0.2.32-seerCat.1](docs/releases/v0.2.32-seerCat.1.md) 表示基于上游 `v0.2.32` 的首个自维护版本。每次发布都在本地构建，提供单文件安装包和 SHA-256 校验文件。
+版本号沿用上游的三段版本号，再追加 SeerCat 修订号。例如 [v0.2.33-seerCat.1](docs/releases/v0.2.33-seerCat.1.md) 表示基于上游 `v0.2.33` 的首个自维护版本。每次发布都在本地构建，提供单文件安装包和 SHA-256 校验文件。
 
 > **Google OAuth 迁移提醒**
 >
@@ -66,7 +68,7 @@ SeerCat 由 [gokele](https://github.com/gokele) 基于 [Sub2API](https://github.
 - [各版本的修改说明](FORK-NOTICE.md) · 功能范围、默认值与兼容性
 - [开发与本地发布](DEV_GUIDE.md) · 从源码编译、运行测试和发布中文版本说明
 - [维护规则](AGENTS.md) · 同步上游正式版时如何保留自定义改动
-- [支付配置](docs/PAYMENT_CN.md) · [插件开发](docs/PLUGIN_DEVELOPMENT.md) · [上游中文文档](https://github.com/Wei-Shaw/sub2api/blob/v0.2.32/README_CN.md)
+- [支付配置](docs/PAYMENT_CN.md) · [插件开发](docs/PLUGIN_DEVELOPMENT.md) · [上游中文文档](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/README_CN.md)
 
 ## 来源与许可
 

@@ -19,6 +19,12 @@
 | `config-path` | 2026-12-21，`backend/cmd/server/{main,config_path}.go` 在 CLI、安装检查、主进程启动前查找启动路径旁已有的 `config.yaml`。`backend/internal/setup/setup.go` 识别数据目录外已存在的显式配置文件。显式 `CONFIG_FILE` 或 `DATA_DIR` 优先，缺失时保留原有查找规则。用 `TestAdjacentConfig` 验证跨工作目录、显式覆盖、安装检测、重载端口、超时与错误路径。 |
 | `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
 
+### 2026-12-27 · v0.2.33-seerCat.1 同步复核
+
+- `gpt63-persistent` 在 `openai_gateway_{forward,passthrough,request_body}.go`、`gateway_forward_as_responses.go`、`openai_reasoning_effort_policy.go` 合并用量档位与出站转换。按真实模型识别 Astra 的 `disabled` 和转换后的 `persistent`，分组策略沿用上游输入规则。运行 `TestGPT63PersistentForwardedUsage`、`TestGPT63PersistentCompactFallback`、`TestGPT63PersistentCompactAfterRejectedField`、`TestWSPassthroughUsageMeta_GPT63PersistentAndDowngradedAlias` 和 `TestResponsesRequestFiltered`。检查开关关闭、降档、拒绝、别名、活跃历史、首字等待、切换模型和跨主机重试预算。
+- `oauth-env`、`config-path`、`ui-theme`、`seo` 复核 Antigravity UA 和 gzip、OAuth 环境变量、同目录启动、站点主题和登录页。用 `TestAuthHandlerForgotPassword_MultiDomainAllowlistResolution`、`TestSettingService_SEOFrontendURL` 与嵌入式 Web 测试确认密码重置白名单不改变首页规范地址。检查迁移 254 允许写入 8K 用量并保留视频豁免。
+- `fork-update` 设置 `backend/cmd/server/VERSION` 为 `0.2.33-seerCat.1`。七个冲突文件的处理见[修改记录](FORK-NOTICE.md)。复核[中文发布说明](docs/releases/v0.2.33-seerCat.1.md)、文档入口和单文件安装包。确认 `0.2.32-seerCat.2` 发现更新，本版不重复提示。
+
 ### 2026-12-22 · v0.2.32-seerCat.2 压缩重试
 
 - `gpt63-persistent` 在 `openai_gateway_forward.go`、`openai_gateway_passthrough.go` 和 `openai_gpt63_persistent_compat.go` 中按压缩请求每次实际出站的模型执行兼容与分组策略。换模型时用已清理的请求重新计算，保持历史配置不变。同步时复核 `openai_compact_fallback.go` 的重试条件、次数和输出前限制。运行 `TestGPT63PersistentCompactFallback` 与 `TestGPT63PersistentCompactAfterRejectedField`，检查双向切换、降档和拒绝、用量记录、失败诊断、连续重试及流式响应的模型记录。

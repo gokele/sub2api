@@ -1,6 +1,19 @@
 # Sub2API · SeerCat 自维护版
 
-本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32)。上游提交为 [998890b2d](https://github.com/Wei-Shaw/sub2api/commit/998890b2d8841464191cea06a297b27d39adb2f6)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.33](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.33)。上游提交为 [efc24fdc0](https://github.com/Wei-Shaw/sub2api/commit/efc24fdc0bc22376cb0c5652960c4637269155b9)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+
+<!-- SEERCAT-CUSTOM(gpt63-persistent) SEERCAT-CUSTOM(fork-update) SEERCAT-CUSTOM(oauth-env) SEERCAT-CUSTOM(seo) -->
+## 2026-12-27 · v0.2.33-seerCat.1 · 同步上游 v0.2.33
+
+从 [v0.2.32](https://github.com/Wei-Shaw/sub2api/commit/998890b2d8841464191cea06a297b27d39adb2f6) 同步到 [v0.2.33](https://github.com/Wei-Shaw/sub2api/commit/efc24fdc0bc22376cb0c5652960c4637269155b9)。上一份 Linux amd64 安装包为 [v0.2.32-seerCat.2](https://github.com/gokele/sub2api/releases/tag/v0.2.32-seerCat.2)。本次核对上游新增 59 个文件和修改 269 个文件。迁移 254 允许记录 8K 图片用量。风控、搜索并发和计费变化详见[中文发布说明](docs/releases/v0.2.33-seerCat.1.md)。
+
+经维护者确认，七个无法直接应用补丁的文件按以下方式处理。
+
+- `README.md`、`README_CN.md`、`README_JA.md` 保留 SeerCat 文档与署名，未添加上游新增的两条赞助广告。三份新增图片资源照常同步。
+- `openai_gateway_forward.go`、`openai_gateway_passthrough.go` 合入账号历史清理、失效密文隔离和重试限制。保留压缩换模型后根据当前出站内容重新进行推理转换、分组检查和诊断。跨主机重试的次数限制与压缩切换记录分开处理。
+- `openai_gateway_request_body.go`、`openai_reasoning_effort_policy.go` 采用新版 Persistent 用量展示和分组策略，保留按账号转换开关。同步适配 `gateway_forward_as_responses.go` 的用量提取，确保转换后的当前轮不会被历史配置覆盖。用量显示与出站转换开关各自独立。
+
+保留同目录配置、轨道中继站、首页 SEO、自有更新源和环境变量提供的 OAuth 凭据。复核方法见[维护规则](AGENTS.md)。
 
 <!-- SEERCAT-CUSTOM(gpt63-persistent) SEERCAT-CUSTOM(fork-update) -->
 ## 2026-12-22 · v0.2.32-seerCat.2 · 修复上下文压缩切换模型后的推理参数

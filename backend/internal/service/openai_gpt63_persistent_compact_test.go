@@ -87,6 +87,10 @@ func TestGPT63PersistentCompactFallback(t *testing.T) {
 				if tc.retry == "high" {
 					require.NotNil(t, result.ReasoningEffort)
 					require.Equal(t, "high", *result.ReasoningEffort)
+				} else if tc.to == astra {
+					// The usage label is independent of the account's wire spelling.
+					require.NotNil(t, result.ReasoningEffort)
+					require.Equal(t, ReasoningEffortPersistent, *result.ReasoningEffort)
 				} else {
 					require.Nil(t, result.ReasoningEffort)
 				}
