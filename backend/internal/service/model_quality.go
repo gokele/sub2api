@@ -81,7 +81,9 @@ type QualityDisplayRow struct {
 }
 
 type QualityTimelineScope struct {
-	OriginalHTML    bool // SEERCAT-CUSTOM(model-quality) Explicit playback format after checking access.
+	OriginalHTML    bool           // SEERCAT-CUSTOM(model-quality) Explicit playback format after checking access.
+	DayLocation     *time.Location // SEERCAT-CUSTOM(model-quality) Nil keeps the original hourly timeline.
+	ActiveHours     bool           // SEERCAT-CUSTOM(model-quality) All occupied hours within retention.
 	Kind            string
 	User            bool
 	AllowedGroupIDs []int64

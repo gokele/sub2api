@@ -4,7 +4,9 @@ import { useI18n } from 'vue-i18n'
 
 const zh = {
   view: '切换视图', tasks: '检测任务', schedules: '定时任务', timeline: '分组时间线', groups: '分组', localTime: '本地时间', accounts: '账号时间线', display: '展示管理',
-  go: '跳转', chooseHour: '选择日期和时间', now: '回到当前', newer: '较新 4 小时', older: '较早 4 小时',
+  chooseHour: '选择有作品的时段', now: '回到最新', newer: '较新', older: '较早', emptyHours: '本页近 7 天暂无作品',
+  period: '时间线显示方式', day: '按天', hour: '按小时', lastWeek: '近 7 天', today: '今天', yesterday: '昨天',
+  weekdays: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
   previousWork: '上一张', nextWork: '下一张', emptyTimeline: '暂无展示', noWork: '暂无作品',
   configureRows: '请先在「展示管理」中添加并开启展示行。', removeWork: '从时间线移除', confirmRemove: '确认移除',
   removeNote: '这件作品将从账号时间线和分组时间线中移除，用户也将无法再看到它。检测记录、源码和评级仍按原期限保留。',
@@ -51,7 +53,9 @@ const zh = {
 
 const en: typeof zh = {
   view: 'Switch view', tasks: 'Checks', schedules: 'Schedules', timeline: 'Group timeline', groups: 'Groups', localTime: 'Local time', accounts: 'Account timeline', display: 'Display settings',
-  go: 'Go', chooseHour: 'Select date and time', now: 'Back to now', newer: '4h newer', older: '4h earlier',
+  chooseHour: 'Select an hour with artwork', now: 'Latest', newer: 'Newer', older: 'Earlier', emptyHours: 'No artwork on this page in the last 7 days',
+  period: 'Timeline interval', day: 'Daily', hour: 'Hourly', lastWeek: 'Last 7 days', today: 'Today', yesterday: 'Yesterday',
+  weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   previousWork: 'Previous animation', nextWork: 'Next animation', emptyTimeline: 'Nothing to display', noWork: 'No animation',
   configureRows: 'Add and enable rows in Display settings first.', removeWork: 'Remove from timeline', confirmRemove: 'Confirm removal',
   removeNote: 'This animation will be hidden from the account and group timelines, including the user view. The original result, source code and rating will keep their existing expiry dates.',

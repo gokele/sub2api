@@ -13,12 +13,19 @@
 
 | 标识 | 需要复核的内容 |
 | --- | --- |
-| `model-quality` | 2026-12-31，管理员鹈鹕检测、后台任务与定时计划、账号评级、分组与账号时间线、授权用户展示和 7 天自动清理。入口与复核步骤见下方同日 .3 和 .2 记录。 |
+| `model-quality` | 2026-12-31，管理员鹈鹕检测、后台任务与定时计划、账号评级、按天与按小时查看、授权用户展示和 7 天自动清理。入口与复核步骤见下方同日 .4、.3 和 .2 记录。 |
 | `oauth-env` | 检查 Gemini CLI、Antigravity 的授权与刷新流程、部署示例与后台提示。只从运行环境读取对应的 OAuth 客户端凭据。检查同步差异、测试和最终二进制中没有内置凭据。 |
 | `gpt63-persistent` | OpenAI 账号的 `extra.openai_gpt63_persistent_compat`，默认关闭。核对新增、编辑、批量编辑（勾选、筛选全量、默认保持、混选拒绝）、调度快照、中英文文案、HTTP、SSE、Chat、WebSocket 首帧和后续帧、透传与 HTTP 桥接。按实际出站模型判断，保留分组上限和拒绝策略。失败事件的 `gpt63_persistent` 只能携带固定枚举和布尔值，禁止增加原始请求字段。 |
 | `ui-theme` | 2026-12-20，首页和登录类页面的“轨道中继站”外观，后台不受影响。入口为 `components/station/`、`components/layout/AuthLayout.vue`、`styles/station.css`、`assets/station/`、`i18n/locales/{zh,en}/station.ts`；`HomeView.vue` 的默认首页、`RegisterView.vue` 的票根与分栏、登录页的第三方按钮分组、找回和重设密码页的 `scene`。同步后核对自定义首页、精简首页、站点名和图标、注册开关、验证码、用户协议、第三方登录、模型价格开关仍有效；首页与登录类页面之间的过渡（`router/stationTransition.ts`，在 `main.ts` 安装，只作用于这几个路径）不影响其他路由和登录跳转；系统开启“减少动态效果”时全部动画关闭；新手教程（`StationGuide.vue`）的 Claude Code、Codex 配置与后台“使用密钥”弹窗一致，隐藏 CCS 导入按钮时不显示 CC Switch；常见问题（`StationFaq.vue`）的报错与网关返回一致；核对首页和页尾中继站、接入插画、远景、FAQ 天线和中英文文案。检查 `StationDial.vue` 星盘跟随与点按收讯、邮箱聚焦、密码光圈闭合、明文半开、发送邮件时的信封；检查手机宽度和深色模式。运行 `HomeView.compact`、`AuthLayout`、`RegisterView`、`station-transition` 测试。 |
 | `config-path` | 2026-12-21，`backend/cmd/server/{main,config_path}.go` 在 CLI、安装检查、主进程启动前查找启动路径旁已有的 `config.yaml`。`backend/internal/setup/setup.go` 识别数据目录外已存在的显式配置文件。显式 `CONFIG_FILE` 或 `DATA_DIR` 优先，缺失时保留原有查找规则。用 `TestAdjacentConfig` 验证跨工作目录、显式覆盖、安装检测、重载端口、超时与错误路径。 |
 | `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
+
+<!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
+### 2026-12-31 · v0.2.34-seerCat.4 按天查看与跳过空小时
+
+- `model-quality` 复核 `backend/internal/handler/admin/model_quality_display.go`、`service/model_quality{,_display}.go` 和 `repository/model_quality_timeline.go`。按天时，列表和预览都发送 `period=day`，由通用 GET 拦截器传入浏览器时区。列表的 `before` 包含当天，预览的 `hour` 表示对应日期的本地起点。小时列表使用 `period=active_hour`，按原接口取单张预览。保留旧客户端的四小时窗口。运行 `TestModelQualityDisplayDay`、`TestModelQualityTimelineCalendarBounds` 和隔离 PostgreSQL 下的 `TestModelQualityTimeline` 系列，检查夏令时、样本排序、权限、过期与隐藏。
+- 复核 `frontend/src/api/admin/modelQuality.ts`、`components/admin/quality/{QualityTimeline.vue,qualityLabels.ts}`。运行 `pnpm --dir frontend exec vitest run Quality`。检查管理员分组、账号与用户时间线默认近 7 个自然日、同日多张切换、按小时跨行对齐、只显示有作品的小时、移除最后一张后翻页、暗色手机横滑与隔离播放。确认浏览及切换不发起检测、不修改定时计划。
+- `fork-update` 上游基线仍为 v0.2.34，`backend/cmd/server/VERSION` 设为 `0.2.34-seerCat.4`。核对[中文发布说明](docs/releases/v0.2.34-seerCat.4.md)、Linux amd64 单文件包及单独校验文件，验证 .3 能发现更新，.4 不重复提示。
 
 <!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
 ### 2026-12-31 · v0.2.34-seerCat.3 分组单次检测与实时进度

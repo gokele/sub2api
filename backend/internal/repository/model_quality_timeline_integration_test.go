@@ -234,3 +234,104 @@ func TestModelQualityTimelineUsesSaveTime(t *testing.T) {
 	require.True(t, v.Time.After(earliest))
 	require.Equal(t, item.HTML, v.HTML)
 }
+
+// SEERCAT-CUSTOM(model-quality) Day windows include the entire anchor date,
+// use the browser's time zone and play the last completed artwork first.
+func TestModelQualityTimelineDays(t *testing.T) {
+	ctx := t.Context()
+	repo := NewModelQualityRepository(integrationDB)
+	group := qualityTestRow(t, "group", "daily", 1, true)
+	account := qualityTestRow(t, "account", "daily-account", 1, true)
+	loc, err := time.LoadLocation("Asia/Kathmandu")
+	require.NoError(t, err)
+	y, m, d := time.Now().In(loc).Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, loc)
+	start, yesterday := today.AddDate(0, 0, -6), today.AddDate(0, 0, -1)
+	add := func(name string, stamp time.Time) int64 {
+		return qualityTestSample(t, group.TargetID, account.TargetID, "completed", name, stamp)
+	}
+	add("outside-left", start.Add(-time.Microsecond))
+	add("first", start)
+	early := add("early", yesterday)
+	late := add("late", today.Add(-time.Microsecond))
+	tie := add("tie", today.Add(-time.Microsecond))
+	add("today", today)
+	add("outside-right", today.AddDate(0, 0, 1))
+	require.NoError(t, repo.HideArtwork(ctx, add("hidden", today)))
+	qualityTestSample(t, 0, account.TargetID, "completed", "single", today)
+	expired := add("expired", today)
+	_, err = integrationDB.Exec(`UPDATE seercat_quality_jobs SET created_at=NOW()-INTERVAL '168 hours'
+		WHERE id=(SELECT job_id FROM seercat_quality_results WHERE id=$1)`, expired)
+	require.NoError(t, err)
+	scope := service.QualityTimelineScope{Kind: "group", DayLocation: loc}
+	list, n, err := repo.Timeline(ctx, scope, today.Unix(), 1)
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	require.Equal(t, []service.QualityTimelineRow{{RowID: group.ID, DisplayName: group.DisplayName, Slots: []service.QualityTimelineSlot{
+		{Hour: start.Unix(), Count: 1}, {Hour: yesterday.Unix(), Count: 3}, {Hour: today.Unix(), Count: 1},
+	}}}, list)
+	for i, id := range []int64{tie, late, early} {
+		v, err := repo.TimelinePreview(ctx, scope, group.ID, yesterday.Unix(), i)
+		require.NoError(t, err)
+		require.Equal(t, id, v.ResultID)
+	}
+	_, err = repo.TimelinePreview(ctx, scope, group.ID, yesterday.Unix(), 3)
+	require.ErrorIs(t, err, sql.ErrNoRows)
+	accounts, _, err := repo.Timeline(ctx, service.QualityTimelineScope{Kind: "account", DayLocation: loc}, today.Unix(), 1)
+	require.NoError(t, err)
+	require.Len(t, accounts, 1)
+	require.Len(t, accounts[0].Slots, 3)
+	require.Equal(t, 2, accounts[0].Slots[2].Count)
+	enabled, err := repo.TimelineEnabled(ctx)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, repo.SetTimelineEnabled(context.Background(), enabled)) })
+	require.NoError(t, repo.SetTimelineEnabled(ctx, true))
+	user := service.QualityTimelineScope{Kind: "group", User: true, AllowedGroupIDs: []int64{group.TargetID}, DayLocation: loc}
+	userRows, _, err := repo.Timeline(ctx, user, today.Unix(), 1)
+	require.NoError(t, err)
+	require.Equal(t, list, userRows)
+	v, err := repo.TimelinePreview(ctx, user, group.ID, yesterday.Unix(), 0)
+	require.NoError(t, err)
+	require.Equal(t, "tie", v.HTML)
+	require.Zero(t, v.ResultID)
+	_, err = repo.TimelinePreview(ctx, user, account.ID, today.Unix(), 0)
+	require.ErrorIs(t, err, sql.ErrNoRows)
+}
+
+// SEERCAT-CUSTOM(model-quality) Include only populated hours in the rolling
+// 168-hour retention period, including both partial hours at the edges.
+func TestModelQualityTimelineActiveHours(t *testing.T) {
+	ctx := t.Context()
+	repo := NewModelQualityRepository(integrationDB)
+	group := qualityTestRow(t, "group", "active", 1, true)
+	empty := qualityTestRow(t, "group", "empty", 2, true)
+	account := qualityTestRow(t, "account", "active-account", 1, true)
+	before := time.Now().UTC().Truncate(15 * time.Minute).Add(30 * time.Minute)
+	first := before.Add(-169 * time.Hour)
+	last := before.Add(-time.Hour)
+	add := func(stamp time.Time) int64 {
+		return qualityTestSample(t, group.TargetID, account.TargetID, "completed", "sample", stamp)
+	}
+	add(first) // In the oldest bucket, but already expired.
+	add(first.Add(55 * time.Minute))
+	middle := first.Add(23 * time.Hour)
+	add(middle)
+	add(middle.Add(time.Minute))
+	require.NoError(t, repo.HideArtwork(ctx, add(middle.Add(time.Hour))))
+	add(last)
+	add(before)
+	rows, n, err := repo.Timeline(ctx, service.QualityTimelineScope{Kind: "group", ActiveHours: true}, before.Unix(), 1)
+	require.NoError(t, err)
+	require.Equal(t, 2, n)
+	require.Len(t, rows, 2)
+	require.Equal(t, []service.QualityTimelineSlot{{Hour: first.Unix(), Count: 1}, {Hour: middle.Unix(), Count: 2}, {Hour: last.Unix(), Count: 1}}, rows[0].Slots)
+	require.Equal(t, empty.ID, rows[1].RowID)
+	require.Empty(t, rows[1].Slots)
+	legacy := service.QualityTimelineScope{Kind: "group"}
+	rows, _, err = repo.Timeline(ctx, legacy, before.Unix(), 1)
+	require.NoError(t, err)
+	require.Equal(t, []service.QualityTimelineSlot{{Hour: last.Unix(), Count: 1}}, rows[0].Slots)
+	p, err := repo.TimelinePreview(ctx, legacy, group.ID, first.Unix(), 0)
+	require.NoError(t, err)
+	require.True(t, first.Add(55*time.Minute).Equal(p.Time))
+}

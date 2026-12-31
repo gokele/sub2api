@@ -1,42 +1,49 @@
 <!-- SEERCAT-CUSTOM(model-quality) · Only display labels and animations. Never load account details or raw-result endpoints. -->
 <template>
   <section class="card min-w-0 overflow-hidden" :aria-label="title">
-    <header class="flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="before >= latest"
-          data-testid="timeline-newer" @click="load(before + windowSeconds)">
+    <header class="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4">
+      <div class="flex items-center gap-3">
+        <div class="tabs" role="group" :aria-label="l.period">
+          <button v-for="option in periods" :key="option" type="button" class="tab px-3 py-1.5 text-sm"
+            :data-testid="'timeline-' + option" :aria-pressed="period === option" :class="{'tab-active': period === option}"
+            @click="changePeriod(option)">{{ l[option] }}</button>
+        </div>
+        <span class="text-xs text-gray-500 dark:text-gray-400">{{ l.lastWeek }}</span>
+      </div>
+      <div v-if="!daily && hours.length > columnLimit" class="order-last flex w-full flex-wrap items-center gap-2 md:order-none md:ml-auto md:w-auto">
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="hourOffset === 0"
+          data-testid="timeline-newer" @click="showWindow(hourOffset - columnLimit)">
           <Icon name="chevronLeft" size="xs" />{{ l.newer }}
         </button>
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="before <= earliest + windowSeconds"
-          data-testid="timeline-older" @click="load(before - windowSeconds)">
+        <select :value="hourOffset" :aria-label="l.chooseHour" class="input w-auto py-1.5 text-xs tabular-nums"
+          @change="showWindow(Number(($event.target as HTMLSelectElement).value))">
+          <option v-for="(time, i) in hours" :key="time" :value="i">{{ day(time) }} {{ clock(time) }}</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="hourOffset + columnLimit >= hours.length"
+          data-testid="timeline-older" @click="showWindow(hourOffset + columnLimit)">
           {{ l.older }}<Icon name="chevronRight" size="xs" />
         </button>
-        <button type="button" data-testid="timeline-now" class="btn btn-ghost btn-sm" @click="load(currentEnd())">
-          <Icon name="refresh" size="sm" />{{ l.now }}
-        </button>
       </div>
-      <form class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:flex-none" @submit.prevent="jump">
-        <input v-model="target" :aria-label="l.chooseHour" :title="l.chooseHour" type="datetime-local"
-          class="input min-w-0 flex-1 px-2 py-1.5 text-xs tabular-nums [color-scheme:light] dark:[color-scheme:dark] sm:flex-none sm:w-auto"
-          :min="inputTime(earliest)" :max="inputTime(latest - hour)" step="3600" required />
-        <button class="btn btn-secondary btn-sm" type="submit">{{ l.go }}</button>
-      </form>
+      <button type="button" data-testid="timeline-now" class="btn btn-ghost btn-sm" @click="load()">
+        <Icon name="refresh" size="sm" />{{ hourOffset ? l.now : l.refresh }}
+      </button>
     </header>
-    <div ref="scroller" class="overflow-x-auto overscroll-x-contain border-t border-gray-100 dark:border-dark-700">
-      <table class="w-full min-w-[700px] table-fixed border-separate border-spacing-0 text-center" :aria-label="title">
-        <colgroup><col class="w-28 sm:w-36 xl:w-44" /><col v-for="time in hours" :key="time" /></colgroup>
+    <div v-if="rows.length" ref="scroller" class="overflow-x-auto overscroll-x-contain border-t border-gray-100 dark:border-dark-700">
+      <table class="w-full table-fixed border-separate border-spacing-0 text-center"
+        :style="{ minWidth: (112 + columns.length * 106) + 'px' }" :aria-label="title">
+        <colgroup><col class="w-24 sm:w-36 xl:w-44" /><col v-for="time in columns" :key="time" /></colgroup>
         <thead class="text-xs text-gray-500 dark:text-gray-400">
           <tr>
             <th scope="col" class="sticky left-0 z-10 border-r border-gray-100 bg-gray-50 px-3 py-3 text-left dark:border-dark-700 dark:bg-dark-900 sm:px-5">
               <span class="block text-sm font-semibold text-gray-800 dark:text-gray-100">{{ mode === 'account' ? l.account : l.groups }}</span>
               <span class="mt-1 block font-normal">{{ l.localTime }}</span>
             </th>
-            <th v-for="time in hours" :key="time" scope="col" :title="new Date(time * 1000).toString()"
+            <th v-for="(time, i) in columns" :key="time" scope="col" :title="new Date(time * 1000).toString()"
               class="py-3 font-normal tabular-nums"
-              :class="time === latest - hour ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300' : 'bg-gray-50 dark:bg-dark-900'">
+              :class="time === currentColumn ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300' : 'bg-gray-50 dark:bg-dark-900'">
               <time :datetime="new Date(time * 1000).toISOString()">
-                <span class="block text-base font-semibold" :class="{'text-gray-900 dark:text-gray-100': time !== latest - hour}">{{ clock(time) }}</span>
-                <span>{{ day(time) }}</span>
+                <span class="block text-base font-semibold" :class="{'text-gray-900 dark:text-gray-100': time !== currentColumn}">{{ daily ? day(time) : clock(time) }}</span>
+                <span>{{ daily ? dayLabel(time, i) : day(time) }}</span>
               </time>
             </th>
           </tr>
@@ -46,8 +53,8 @@
             <th scope="row" class="sticky left-0 z-10 border-r border-t border-gray-100 bg-white px-3 text-left text-sm font-semibold dark:border-dark-700 dark:bg-dark-800 sm:px-5">
               <span :title="row.name" class="line-clamp-3 break-words">{{ row.name }}</span>
             </th>
-            <td v-for="cell in row.cells" :key="cell.time" class="border-t border-gray-100 p-2 dark:border-dark-700 sm:p-3">
-              <div v-if="cell.count" class="relative">
+            <td v-for="cell in row.cells" :key="cell.time" class="border-t border-gray-100 px-1.5 pb-1 pt-3 align-top dark:border-dark-700">
+              <div v-if="cell.count" class="relative mx-auto max-w-64">
                 <div class="relative flex aspect-[3/2] items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-dark-600 dark:bg-dark-900">
                   <button v-if="cell.failed" class="btn btn-ghost btn-sm" type="button" @click="request(cell, cell.index)">
                     <Icon name="refresh" size="sm" />{{ l.retry }}
@@ -60,23 +67,27 @@
                       <span class="h-fit rounded-lg bg-gray-900/75 p-1.5 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                         <Icon name="eye" size="sm" />
                       </span>
+                      <span v-if="cell.count > 1" class="absolute bottom-1 right-1 rounded-md bg-gray-900/75 px-1.5 text-xs tabular-nums text-white">
+                        {{ cell.index + 1 }}/{{ cell.count }}
+                      </span>
                     </button>
                   </template>
                   <Icon v-else name="refresh" size="sm" class="text-gray-400 motion-safe:animate-spin" :aria-label="l.loading" />
                 </div>
-                <div v-if="cell.count > 1" class="mx-auto mt-1 flex max-w-36 items-center justify-between text-xs tabular-nums text-gray-600 dark:text-gray-300">
-                  <button type="button" :aria-label="l.previousWork" :title="l.previousWork" :disabled="pending(cell)"
-                    class="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-dark-700" @click="step(cell, -1)">
+                <div class="mx-auto mt-1 flex min-h-7 max-w-36 items-center text-xs tabular-nums text-gray-600 dark:text-gray-300"
+                  :class="cell.count > 1 ? 'justify-between' : 'justify-center'">
+                  <button v-if="cell.count > 1" type="button" :aria-label="l.previousWork" :title="l.previousWork" :disabled="pending(cell)"
+                    class="rounded-lg p-1.5 hover:bg-gray-100 dark:hover:bg-dark-700" @click="step(cell, -1)">
                     <Icon name="chevronLeft" size="xs" />
                   </button>
-                  <span>{{ cell.index + 1 }} / {{ cell.count }}</span>
-                  <button type="button" :aria-label="l.nextWork" :title="l.nextWork" :disabled="pending(cell)"
-                    class="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-dark-700" @click="step(cell, 1)">
+                  <time v-if="cell.work" :datetime="cell.work.time" :title="artworkTime(cell)">{{ completionTime(cell.work.time) }}</time>
+                  <button v-if="cell.count > 1" type="button" :aria-label="l.nextWork" :title="l.nextWork" :disabled="pending(cell)"
+                    class="rounded-lg p-1.5 hover:bg-gray-100 dark:hover:bg-dark-700" @click="step(cell, 1)">
                     <Icon name="chevronRight" size="xs" />
                   </button>
                 </div>
               </div>
-              <div v-else class="flex aspect-[3/2] items-center justify-center rounded-xl bg-gray-50/80 text-gray-300 dark:bg-dark-900/50 dark:text-dark-500">
+              <div v-else class="mx-auto flex aspect-[3/2] max-w-64 items-center justify-center rounded-xl bg-gray-50/80 text-gray-300 dark:bg-dark-900/50 dark:text-dark-500">
                 <span :aria-label="l.noWork">—</span>
               </div>
             </td>
@@ -84,15 +95,16 @@
         </tbody>
       </table>
     </div>
-    <div v-if="!rows.length" class="flex items-center justify-center gap-2 px-4 py-16 text-center text-sm text-gray-500 dark:text-gray-400" role="status">
+    <div v-else class="flex items-center justify-center gap-2 px-4 py-16 text-center text-sm text-gray-500 dark:text-gray-400" role="status">
       <template v-if="loading"><Icon name="refresh" size="sm" class="motion-safe:animate-spin" />{{ l.loading }}</template>
-      <template v-else-if="failed">{{ l.error }} <button type="button" class="underline" @click="load(before, page)">{{ l.retry }}</button></template>
+      <template v-else-if="failed">{{ l.error }} <button type="button" class="underline" @click="load(page, hourOffset)">{{ l.retry }}</button></template>
+      <template v-else-if="items.length">{{ l.emptyHours }}</template>
       <template v-else>{{ mode === 'user' ? l.emptyTimeline : l.configureRows }}</template>
     </div>
     <footer v-if="pageCount > 1" class="flex items-center justify-center gap-4 border-t border-gray-100 p-4 text-sm dark:border-dark-700">
-      <button type="button" class="btn btn-secondary btn-sm" :disabled="loading || page === 1" @click="load(before, page - 1)">{{ l.previous }}</button>
+      <button type="button" class="btn btn-secondary btn-sm" :disabled="loading || page === 1" @click="load(page - 1)">{{ l.previous }}</button>
       <span class="tabular-nums">{{ page }} / {{ pageCount }}</span>
-      <button type="button" class="btn btn-secondary btn-sm" :disabled="loading || page >= pageCount" @click="load(before, page + 1)">{{ l.next }}</button>
+      <button type="button" class="btn btn-secondary btn-sm" :disabled="loading || page >= pageCount" @click="load(page + 1)">{{ l.next }}</button>
     </footer>
     <BaseDialog :show="!!expanded" :title="expanded?.name || ''" width="wide" @close="expanded = undefined; removing = false">
       <template v-if="expanded">
@@ -129,8 +141,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { modelQualityAPI as api } from '@/api/admin/modelQuality'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { modelQualityAPI as api, type QualityTimelinePeriod, type QualityTimelineRow } from '@/api/admin/modelQuality'
 import Icon from '@/components/icons/Icon.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import QualityPreview from './QualityPreview.vue'
@@ -149,24 +161,62 @@ type Cell = {
 
 const l = useQualityLabels()
 const title = computed(() => props.mode === 'account' ? l.value.accounts : l.value.timeline)
+// SEERCAT-CUSTOM(model-quality) Seven local calendar days or only the hours with artwork on this page.
+const periods = ['day', 'hour'] as const
+const period = ref<QualityTimelinePeriod>('day')
+const daily = computed(() => period.value === 'day')
+function changePeriod(next: QualityTimelinePeriod) {
+  if (period.value === next) return
+  period.value = next
+  void load()
+}
+const columnLimit = 7
 const hour = 3600
-const windowSeconds = 4 * hour
 function endOfHour(d: Date) {
   return Math.floor(d.getTime() / 1000) - d.getMinutes() * 60 - d.getSeconds() + hour
 }
-const currentEnd = () => endOfHour(new Date())
-const latest = ref(currentEnd())
-const earliest = computed(() => latest.value - hour - 7 * 24 * hour)
-const before = ref(latest.value)
-const hours = computed(() => Array.from({ length: 4 }, (_, i) => before.value - (i + 1) * hour))
-const pad = (n: number) => String(n).padStart(2, '0')
-function inputTime(seconds: number) {
-  const d = new Date(seconds * 1000)
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes())
+const before = ref(localDay(new Date()))
+const items = shallowRef<QualityTimelineRow[]>([])
+const hourOffset = ref(0)
+// Share columns across all visible rows. An hour disappears only if every row is empty.
+const hours = computed(() => {
+  if (daily.value) return []
+  const active = new Set<number>()
+  for (const row of items.value) {
+    for (const slot of row.slots || []) {
+      if (slot.count > 0) active.add(slot.hour)
+    }
+  }
+  return [...active].sort((a, b) => b - a)
+})
+// Construct each midnight separately so a DST transition doesn't move the column by an hour.
+function localDay(date: Date, offset = 0) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset).getTime() / 1000
 }
-const day = (seconds: number) => inputTime(seconds).slice(5, 10).replace('-', '/')
-const clock = (seconds: number) => inputTime(seconds).slice(-5)
-const target = ref(inputTime(latest.value - hour))
+const columns = computed(() => {
+  if (!daily.value) return hours.value.slice(hourOffset.value, hourOffset.value + columnLimit)
+  const date = new Date(before.value * 1000)
+  return Array.from({ length: columnLimit }, (_, i) => localDay(date, -i))
+})
+const currentColumn = computed(() => daily.value ? before.value : before.value - hour)
+function dayLabel(time: number, i: number) {
+  if (i === 0) return l.value.today
+  if (i === 1) return l.value.yesterday
+  return l.value.weekdays[new Date(time * 1000).getDay()]
+}
+const pad = (n: number) => String(n).padStart(2, '0')
+function day(seconds: number) {
+  const d = new Date(seconds * 1000)
+  return pad(d.getMonth() + 1) + '/' + pad(d.getDate())
+}
+function clock(seconds: number) {
+  const d = new Date(seconds * 1000)
+  return pad(d.getHours()) + ':' + pad(d.getMinutes())
+}
+function completionTime(value: string) {
+  const ms = Date.parse(value)
+  return Number.isFinite(ms) ? clock(ms / 1000) : '—'
+}
 const page = ref(1)
 const total = ref(0)
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / 4)))
@@ -182,10 +232,6 @@ let generation = 0
 let queue: Cell[] = []
 let inflight = 0
 
-function jump() {
-  const time = Date.parse(target.value)
-  if (Number.isFinite(time)) void load(endOfHour(new Date(time)))
-}
 function artworkTime(cell: Cell) {
   const time = Date.parse(cell.work?.time || '')
   return Number.isFinite(time) ? new Date(time).toLocaleString() : day(cell.time) + ' ' + clock(cell.time)
@@ -211,7 +257,7 @@ function pump() {
     const current = generation
     const index = cell.index
     inflight++
-    void api.preview(cell.row, cell.time, index, props.mode).then(work => {
+    void api.preview(cell.row, cell.time, index, props.mode, period.value).then(work => {
       if (current !== generation || index !== cell.index) return
       if (work?.html) cell.work = work
       else cell.failed = true
@@ -223,39 +269,48 @@ function pump() {
     })
   }
 }
-// Moving horizontally should keep the same rows in view.
-async function load(end: number, nextPage = page.value) {
+// Switching between populated hours reuses counts and only loads visible artwork.
+function showWindow(offset: number) {
+  generation++
+  // Removing the last artwork can also remove the last page of hours.
+  hourOffset.value = hours.value.length > columnLimit && offset > 0 && offset < hours.value.length ? offset : 0
+  if (scroller.value) scroller.value.scrollLeft = 0
+  rows.value = columns.value.length ? items.value.map(row => ({
+    id: row.row_id, name: row.display_name,
+    cells: columns.value.map(time => ({
+      row: row.row_id, name: row.display_name, time,
+      count: row.slots?.find(slot => slot.hour === time)?.count || 0,
+      index: 0, failed: false
+    }))
+  })) : []
+  queue = rows.value.flatMap(row => row.cells.filter(cell => cell.count > 0))
+  pump()
+}
+async function load(nextPage = page.value, offset = 0) {
   const current = ++generation
   expanded.value = undefined
   removing.value = false
-  latest.value = currentEnd()
-  before.value = Math.min(latest.value, Math.max(end, earliest.value + windowSeconds))
-  target.value = inputTime(before.value - hour)
+  before.value = daily.value ? localDay(new Date()) : endOfHour(new Date())
   page.value = nextPage
+  hourOffset.value = offset
   loading.value = true
   failed.value = false
+  items.value = []
   rows.value = []
   queue = []
-  if (scroller.value) scroller.value.scrollLeft = 0
   try {
-    const result = await api.timeline(before.value, page.value, props.mode)
+    const result = await api.timeline(before.value, page.value, props.mode, period.value)
     if (current !== generation) return
     total.value = result.total
-    if (page.value > pageCount.value) return void load(end, pageCount.value)
-    rows.value = (result.items || []).slice(0, 4).map(row => ({
-      id: row.row_id, name: row.display_name,
-      cells: hours.value.map(time => ({
-        row: row.row_id, name: row.display_name, time,
-        count: row.slots?.find(slot => slot.hour === time)?.count || 0,
-        index: 0, failed: false
-      }))
-    }))
-    queue = rows.value.flatMap(row => row.cells.filter(cell => cell.count > 0))
-    pump()
+    if (page.value > pageCount.value) return void load(pageCount.value)
+    items.value = (result.items || []).slice(0, 4)
+    loading.value = false
+    showWindow(offset)
   } catch {
-    if (current === generation) failed.value = true
-  } finally {
-    if (current === generation) loading.value = false
+    if (current === generation) {
+      failed.value = true
+      loading.value = false
+    }
   }
 }
 async function hideArtwork() {
@@ -266,7 +321,7 @@ async function hideArtwork() {
   removeFailed.value = false
   try {
     await api.hideArtwork(id)
-    if (current === generation) void load(before.value, page.value)
+    if (current === generation) void load(page.value, hourOffset.value)
   } catch {
     if (current === generation) removeFailed.value = true
   } finally {
@@ -282,11 +337,11 @@ function keydown(event: KeyboardEvent) {
 }
 watch(() => props.mode, () => {
   total.value = 0
-  void load(currentEnd(), 1)
+  void load(1)
 }, { flush: 'sync' })
 onMounted(() => {
   window.addEventListener('keydown', keydown)
-  void load(latest.value)
+  void load()
 })
 onBeforeUnmount(() => {
   generation++

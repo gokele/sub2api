@@ -110,7 +110,7 @@ describe('ModelQualityView', () => {
     api.timeline.mockResolvedValue({ items: [], total: 0 })
     const view = render({ view: viewName, job_id: '46' })
     await flushPromises()
-    expect(api.timeline).toHaveBeenCalledWith(expect.any(Number), 1, mode)
+    expect(api.timeline).toHaveBeenCalledWith(expect.any(Number), 1, mode, 'day')
     expect(view.text()).toContain('请先在「展示管理」中添加')
     expect(api.list).not.toHaveBeenCalled()
     expect(api.get).not.toHaveBeenCalled()

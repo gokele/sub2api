@@ -57,12 +57,20 @@ describe('model quality timeline isolation', () => {
     await modelQualityAPI.preview(7, 32400, 1, 'user')
     await modelQualityAPI.timeline(36000, 2, 'account')
     await modelQualityAPI.preview(9, 32400, 0, 'group')
+    await modelQualityAPI.timeline(36000, 1, 'user', 'day')
+    await modelQualityAPI.preview(7, 36000, 1, 'user', 'day')
+    await modelQualityAPI.timeline(36000, 2, 'account', 'hour')
+    await modelQualityAPI.preview(9, 32400, 0, 'account', 'hour')
     expect(get.mock.calls).toEqual([
       ['/model-quality/enabled'],
       ['/model-quality/timeline', { params: { before: 36000, page: 1 } }],
       ['/model-quality/timeline/preview', { params: { row_id: 7, hour: 32400, index: 1, format: 'html' } }],
       ['/admin/model-quality/timeline', { params: { kind: 'account', before: 36000, page: 2 } }],
       ['/admin/model-quality/timeline/preview', { params: { kind: 'group', row_id: 9, hour: 32400, index: 0, format: 'html' } }],
+      ['/model-quality/timeline', { params: { before: 36000, page: 1, period: 'day' } }],
+      ['/model-quality/timeline/preview', { params: { row_id: 7, hour: 36000, index: 1, format: 'html', period: 'day' } }],
+      ['/admin/model-quality/timeline', { params: { kind: 'account', before: 36000, page: 2, period: 'active_hour' } }],
+      ['/admin/model-quality/timeline/preview', { params: { kind: 'account', row_id: 9, hour: 32400, index: 0, format: 'html' } }],
     ])
   })
 })

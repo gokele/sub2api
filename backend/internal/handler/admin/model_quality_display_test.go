@@ -371,3 +371,55 @@ func TestModelQualityPlayerIsolation(t *testing.T) {
 	require.Contains(t, page, "frame.srcdoc = html")
 	require.Contains(t, page, "location.origin, [channel.port2]")
 }
+
+// SEERCAT-CUSTOM(model-quality) Day mode is explicit. Old clients append
+// timezone automatically, even when they still expect the four hourly slots.
+func TestModelQualityDisplayDay(t *testing.T) {
+	f := newQualityDisplayFixture(t)
+	loc, err := time.LoadLocation("Asia/Singapore")
+	require.NoError(t, err)
+	now := time.Now()
+	y, m, d := now.In(loc).Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, loc).Unix()
+	hour := now.Truncate(time.Hour).Unix()
+	list := fmt.Sprintf("/timeline?before=%d&period=day&timezone=Asia%%2FSingapore", today)
+	preview := fmt.Sprintf("/timeline/preview?row_id=12&hour=%d&period=day&timezone=Asia%%2FSingapore", today)
+	f.send(t, "GET", qualityAdminPath+list+"&kind=account", "", http.StatusOK)
+	require.Equal(t, "account", f.repo.lastScope.Kind)
+	require.Equal(t, loc.String(), f.repo.lastScope.DayLocation.String())
+	f.send(t, "GET", qualityAdminPath+preview, "", http.StatusOK)
+	require.Equal(t, loc.String(), f.repo.lastScope.DayLocation.String())
+	f.send(t, "GET", fmt.Sprintf("%s/timeline?before=%d&period=day&timezone=UTC", qualityAdminPath, now.UTC().Truncate(24*time.Hour).Unix()), "", http.StatusOK)
+	require.Equal(t, time.UTC, f.repo.lastScope.DayLocation)
+	active := fmt.Sprintf("/timeline?before=%d&period=active_hour&timezone=Asia%%2FSingapore", hour+3600)
+	f.send(t, "GET", qualityAdminPath+active, "", http.StatusOK)
+	require.True(t, f.repo.lastScope.ActiveHours)
+	require.Nil(t, f.repo.lastScope.DayLocation)
+	f.send(t, "GET", fmt.Sprintf("%s/timeline/preview?row_id=12&hour=%d&period=active_hour", qualityAdminPath, hour), "", http.StatusBadRequest)
+	for _, params := range []string{"&timezone=Asia%2FSingapore", "&period=hour&timezone=Unknown"} {
+		f.send(t, "GET", fmt.Sprintf("%s/timeline?before=%d%s", qualityAdminPath, hour, params), "", http.StatusOK)
+		require.Nil(t, f.repo.lastScope.DayLocation)
+		require.False(t, f.repo.lastScope.ActiveHours)
+		f.send(t, "GET", fmt.Sprintf("%s/timeline/preview?row_id=12&hour=%d%s", qualityAdminPath, hour, params), "", http.StatusOK)
+		require.Nil(t, f.repo.lastScope.DayLocation)
+	}
+	for _, params := range []string{"&period=week", "&period=day", "&period=day&timezone=Local", "&period=day&timezone=No%2FSuchZone", "&period=day&timezone=" + strings.Repeat("A", 101)} {
+		f.send(t, "GET", fmt.Sprintf("%s/timeline?before=%d%s", qualityAdminPath, today, params), "", http.StatusBadRequest)
+	}
+	for _, ts := range []int64{today + 900, today + 86400, today - 7*86400} {
+		f.send(t, "GET", fmt.Sprintf("%s/timeline/preview?row_id=12&hour=%d&period=day&timezone=Asia%%2FSingapore", qualityAdminPath, ts), "", http.StatusBadRequest)
+	}
+	f.role = service.RoleUser
+	f.send(t, "GET", qualityReaderPath+list, "", http.StatusForbidden)
+	f.repo.enabled = true
+	f.send(t, "GET", qualityReaderPath+active, "", http.StatusOK)
+	require.True(t, f.repo.lastScope.ActiveHours)
+	require.True(t, f.repo.lastScope.User)
+	f.send(t, "GET", qualityReaderPath+list, "", http.StatusOK)
+	require.True(t, f.repo.lastScope.User)
+	require.Equal(t, []int64{42}, f.repo.lastScope.AllowedGroupIDs)
+	f.send(t, "GET", qualityReaderPath+preview, "", http.StatusOK)
+	f.send(t, "GET", qualityReaderPath+preview+"&kind=account", "", http.StatusForbidden)
+	f.groups.allowed = nil
+	f.send(t, "GET", qualityReaderPath+preview, "", http.StatusNotFound)
+}

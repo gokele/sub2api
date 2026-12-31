@@ -4,11 +4,32 @@ package service
 import (
 	"context"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
+
+// SEERCAT-CUSTOM(model-quality) Local calendar dates can start at 01:00
+// or have two midnights. Match the browser's first instant of the date.
+func (scope QualityTimelineScope) DayStart(anchor time.Time, offset int) time.Time {
+	y, m, d := anchor.In(scope.DayLocation).Date()
+	date := time.Date(y, m, d+offset, 12, 0, 0, 0, scope.DayLocation)
+	start := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, scope.DayLocation)
+	if start.Day() != date.Day() {
+		// A missing midnight may normalize to the previous evening.
+		_, next := start.ZoneBounds()
+		return next
+	}
+	if prev := start.Add(-time.Second); prev.Day() == start.Day() {
+		// The clock moved backwards into a second occurrence of midnight.
+		_, before := prev.Zone()
+		_, after := start.Zone()
+		return start.Add(time.Duration(after-before) * time.Second)
+	}
+	return start
+}
 
 func (s *ModelQualityService) DisplayRows(ctx context.Context) ([]QualityDisplayRow, error) {
 	return s.repo.DisplayRows(ctx)

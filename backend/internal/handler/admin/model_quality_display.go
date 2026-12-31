@@ -114,16 +114,40 @@ func (h *ModelQualityHandler) scope(c *gin.Context, user bool) (service.QualityT
 	return scope, true
 }
 
-// The client sends local hour boundaries. Quarter-hour offsets cover
-// time zones that cannot be expressed as whole UTC hours.
-func qualityTime(c *gin.Context, name string) (int64, bool) {
+// SEERCAT-CUSTOM(model-quality) Legacy clients send timezone for every GET.
+// Only period=day opts into calendar boundaries.
+func qualityTime(c *gin.Context, name string, scope *service.QualityTimelineScope) (int64, bool) {
 	ts, err := strconv.ParseInt(c.Query(name), 10, 64)
-	now := time.Now().Unix()
-	if err != nil || ts%900 != 0 || ts < now-172*3600 || ts > now+2*3600 {
-		response.BadRequest(c, "Invalid timeline hour")
-		return 0, false
+	now := time.Now()
+	period := c.DefaultQuery("period", "hour")
+	switch period {
+	case "hour", "active_hour":
+		if period == "active_hour" {
+			if name != "before" {
+				break
+			}
+			scope.ActiveHours = true
+		}
+		if err == nil && ts%900 == 0 && ts >= now.Unix()-172*3600 && ts <= now.Unix()+2*3600 {
+			return ts, true
+		}
+	case "day":
+		zone := c.Query("timezone")
+		if err != nil || zone == "" || zone == "Local" || len(zone) > 100 {
+			break
+		}
+		location, loadErr := time.LoadLocation(zone)
+		if loadErr != nil {
+			break
+		}
+		scope.DayLocation = location
+		if ts >= scope.DayStart(now, -6).Unix() && ts <= scope.DayStart(now, 0).Unix() &&
+			ts == scope.DayStart(time.Unix(ts, 0), 0).Unix() {
+			return ts, true
+		}
 	}
-	return ts, true
+	response.BadRequest(c, "Invalid timeline period, timezone or boundary")
+	return 0, false
 }
 func (h *ModelQualityHandler) Timeline(c *gin.Context)     { h.readTimeline(c, false) }
 func (h *ModelQualityHandler) UserTimeline(c *gin.Context) { h.readTimeline(c, true) }
@@ -132,7 +156,7 @@ func (h *ModelQualityHandler) readTimeline(c *gin.Context, user bool) {
 	if !ok {
 		return
 	}
-	before, ok := qualityTime(c, "before")
+	before, ok := qualityTime(c, "before", &scope)
 	if !ok {
 		return
 	}
@@ -151,7 +175,7 @@ func (h *ModelQualityHandler) readPreview(c *gin.Context, user bool) {
 	if !ok {
 		return
 	}
-	hour, ok := qualityTime(c, "hour")
+	hour, ok := qualityTime(c, "hour", &scope)
 	if !ok {
 		return
 	}

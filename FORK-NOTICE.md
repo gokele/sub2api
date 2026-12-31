@@ -3,6 +3,15 @@
 本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.34](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.34)。上游提交为 [73c6954c4](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
 
 <!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
+## 2026-12-31 · v0.2.34-seerCat.4 · 模型质量时间线
+
+沿用 [Wei-Shaw/sub2api v0.2.34](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)，上一份 Linux amd64 安装包见 [v0.2.34-seerCat.3](https://github.com/gokele/sub2api/releases/tag/v0.2.34-seerCat.3)。
+
+- 分组、账号及用户时间线默认按浏览器当地日期展示今天和前六天的动画。同一天有多张时先显示最新作品，可在缩略图和放大预览中切换。
+- 按小时查看时合并当前页各行有作品的小时，跳过整列为空的时段。保留旧客户端查询方式、权限、作品隔离和按创建时间计算的 168 小时保留期。
+- 保留已有定时任务与执行频率，无新迁移。复核方法见[维护规则](AGENTS.md)，操作步骤见[中文发布说明](docs/releases/v0.2.34-seerCat.4.md)。
+
+<!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
 ## 2026-12-31 · v0.2.34-seerCat.3 · 原始 HTML 动画、作品删除与实时进度
 
 继续基于 [Wei-Shaw/sub2api v0.2.34](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)，上一份 Linux amd64 安装包见 [v0.2.34-seerCat.2](https://github.com/gokele/sub2api/releases/tag/v0.2.34-seerCat.2)。

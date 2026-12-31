@@ -44,6 +44,7 @@ export interface QualityPlan {
 }
 
 export type QualityTimelineMode = 'group' | 'account' | 'user'
+export type QualityTimelinePeriod = 'day' | 'hour'
 export interface QualityDisplayRow {
   id: number
   kind: 'group' | 'account'
@@ -165,8 +166,12 @@ function watch(
 
 // SEERCAT-CUSTOM(model-quality) Original playback is a private, group-authorized JSON response.
 const userBase = '/model-quality'
-function timelineTarget(mode: QualityTimelineMode) {
-  return mode === 'user' ? { path: userBase, params: {} } : { path: base, params: { kind: mode } }
+// SEERCAT-CUSTOM(model-quality) The GET interceptor supplies the browser's IANA timezone.
+function timelineTarget(mode: QualityTimelineMode, period?: 'day' | 'active_hour') {
+  return {
+    path: mode === 'user' ? userBase : base,
+    params: { ...(mode === 'user' ? {} : { kind: mode }), ...(period ? { period } : {}) },
+  }
 }
 
 export const modelQualityAPI = {
@@ -212,14 +217,14 @@ export const modelQualityAPI = {
   async hideArtwork(resultId: number) {
     await apiClient.delete(`${base}/timeline/artworks/${resultId}`)
   },
-  async timeline(before: number, page: number, mode: QualityTimelineMode) {
-    const { path, params } = timelineTarget(mode)
+  async timeline(before: number, page: number, mode: QualityTimelineMode, period?: QualityTimelinePeriod) {
+    const { path, params } = timelineTarget(mode, period === 'hour' ? 'active_hour' : period)
     return (await apiClient.get<{ items: QualityTimelineRow[]; total: number }>(`${path}/timeline`, {
       params: { ...params, before, page },
     })).data
   },
-  async preview(rowId: number, hour: number, index: number, mode: QualityTimelineMode) {
-    const { path, params } = timelineTarget(mode)
+  async preview(rowId: number, hour: number, index: number, mode: QualityTimelineMode, period: QualityTimelinePeriod = 'hour') {
+    const { path, params } = timelineTarget(mode, period === 'day' ? period : undefined)
     return (await apiClient.get<{ html: string; time: string; result_id?: number }>(`${path}/timeline/preview`, {
       params: { ...params, row_id: rowId, hour, index, format: 'html' },
     })).data
