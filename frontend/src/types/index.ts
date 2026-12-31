@@ -1281,7 +1281,19 @@ export interface GrokModelDiagnostics {
   mappings: GrokModelDiagnosticItem[]
 }
 
+// SEERCAT-CUSTOM(model-quality) — summaries never contain generated HTML.
+export interface AccountQualitySummary {
+  id: number
+  account_id: number
+  model: string
+  rating: 'excellent' | 'normal' | 'suspect' | 'unrated' | ''
+  status: 'completed' | 'failed'
+  job_id: number
+  created_at: string
+}
+
 export interface Account {
+  quality_latest?: AccountQualitySummary | null
   id: number
   name: string
   notes?: string | null

@@ -108,6 +108,10 @@ function runGuard(meta: Record<string, unknown>, path: string) {
 
 describe('feature route guard', () => {
   beforeAll(async () => {
+    // SEERCAT-CUSTOM(model-quality) — the guard resolves the localized navigation titles.
+    const { i18n } = await import('@/i18n')
+    const { default: common } = await import('@/i18n/locales/en/common')
+    i18n.global.mergeLocaleMessage('en', common)
     await import('@/router')
   })
 
@@ -118,6 +122,36 @@ describe('feature route guard', () => {
     appStore.publicSettingsLoaded = false
     appStore.cachedPublicSettings = null
     appStore.fetchPublicSettings.mockReset()
+  })
+
+  // SEERCAT-CUSTOM(model-quality) Exercise the registered route metadata through the actual guard.
+  it.each([true, false])('requires login for the read-only timeline in simple mode %s', async simple => {
+    const { createRouter } = await import('vue-router')
+    const route = vi.mocked(createRouter).mock.calls[0][0].routes.find(r => r.path === '/model-quality')
+    expect(route?.meta).toMatchObject({ requiresAuth: true, requiresAdmin: false })
+    authStore.isSimpleMode = simple
+    authStore.isAuthenticated = false
+    const guest = runGuard(route!.meta!, route!.path)
+    await guest.navigation
+    expect(guest.next).toHaveBeenCalledWith({ path: '/login', query: { redirect: '/model-quality' } })
+    authStore.isAuthenticated = true
+    const user = runGuard(route!.meta!, route!.path)
+    await user.navigation
+    expect(user.next).toHaveBeenCalledWith()
+  })
+
+  // SEERCAT-CUSTOM(model-quality)
+  it('allows only signed-in administrators to open model quality checks', async () => {
+    const { createRouter } = await import('vue-router')
+    const route = vi.mocked(createRouter).mock.calls[0][0].routes.find(r => r.path === '/admin/model-quality')
+    expect(route?.meta).toMatchObject({ requiresAuth: true, requiresAdmin: true })
+    const user = runGuard(route!.meta!, route!.path)
+    await user.navigation
+    expect(user.next).toHaveBeenCalledWith('/dashboard')
+    authStore.isAdmin = true
+    const admin = runGuard(route!.meta!, route!.path)
+    await admin.navigation
+    expect(admin.next).toHaveBeenCalledWith()
   })
 
   it('waits for the first public-settings request before deciding payment access', async () => {

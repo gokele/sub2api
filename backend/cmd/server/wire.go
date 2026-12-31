@@ -193,6 +193,7 @@ func provideCleanup(
 		grokOAuth,
 		openAIGateway,
 		scheduledTestRunner,
+		nil, // SEERCAT-CUSTOM(model-quality)
 		backupSvc,
 		paymentOrderExpiry,
 		channelMonitorRunner,
@@ -249,6 +250,7 @@ func provideAppLifecycle(
 	grokOAuth *service.GrokOAuthService,
 	openAIGateway *service.OpenAIGatewayService,
 	scheduledTestRunner *service.ScheduledTestRunnerService,
+	modelQuality *service.ModelQualityService, // SEERCAT-CUSTOM(model-quality)
 	backupSvc *service.BackupService,
 	paymentOrderExpiry *service.PaymentOrderExpiryService,
 	channelMonitorRunner *service.ChannelMonitorRunner,
@@ -374,6 +376,13 @@ func provideAppLifecycle(
 		{"SubscriptionExpiryService", func() error {
 			if subscriptionExpiry != nil {
 				subscriptionExpiry.Stop()
+			}
+			return nil
+		}},
+		// SEERCAT-CUSTOM(model-quality) — release upstream connections before infrastructure.
+		{"ModelQualityService", func() error {
+			if modelQuality != nil {
+				modelQuality.Stop()
 			}
 			return nil
 		}},

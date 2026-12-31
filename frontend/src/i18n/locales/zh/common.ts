@@ -182,6 +182,8 @@ export default {
     modelPlaza: '模型广场',
     subscriptions: '订阅管理',
     accounts: '账号管理',
+    // SEERCAT-CUSTOM(model-quality)
+    modelQuality: '模型质量检测',
     plugins: '插件管理',
     proxies: 'IP管理',
     redeemCodes: '兑换码',
@@ -209,6 +211,9 @@ export default {
     channelPricing: '渠道定价',
     channelMonitor: '渠道监控',
     channelStatus: '渠道状态',
+    // SEERCAT-CUSTOM(model-quality)
+    modelQualityTimeline: '模型质量趋势',
+    modelQualityUnavailable: '模型质量趋势暂未开放。',
     riskControl: '风控中心',
     securityAudit: '安全审计',
     contentModeration: '内容审计',

@@ -35,6 +35,12 @@ import type {
   OpenCodeGoUsageState
 } from '@/types'
 
+// SEERCAT-CUSTOM(model-quality) — keep filtering consistent across list and export.
+interface QualityFilters {
+  quality_model?: string
+  quality_rating?: string
+}
+
 /**
  * List all accounts with pagination
  * @param page - Page number (default: 1)
@@ -45,7 +51,7 @@ import type {
 export async function list(
   page: number = 1,
   pageSize: number = 20,
-  filters?: {
+  filters?: QualityFilters & {
     platform?: string
     type?: string
     status?: string
@@ -54,6 +60,7 @@ export async function list(
     privacy_mode?: string
     lite?: string
     include_scheduler_score?: string
+    include_quality?: string
     sort_by?: string
     sort_order?: 'asc' | 'desc'
   },
@@ -87,7 +94,7 @@ export interface AccountUpstreamBillingRatesWithEtagResult {
 export async function getUpstreamBillingRatesWithEtag(
   page: number = 1,
   pageSize: number = 20,
-  filters?: {
+  filters?: QualityFilters & {
     platform?: string
     type?: string
     status?: string
@@ -120,7 +127,7 @@ export async function getUpstreamBillingRatesWithEtag(
 export async function listWithEtag(
   page: number = 1,
   pageSize: number = 20,
-  filters?: {
+  filters?: QualityFilters & {
     platform?: string
     type?: string
     status?: string
@@ -129,6 +136,7 @@ export async function listWithEtag(
     privacy_mode?: string
     lite?: string
     include_scheduler_score?: string
+    include_quality?: string
     sort_by?: string
     sort_order?: 'asc' | 'desc'
   },
@@ -723,7 +731,7 @@ export async function syncFromCrs(params: {
 
 export async function exportData(options?: {
   ids?: number[]
-  filters?: {
+  filters?: QualityFilters & {
     platform?: string
     type?: string
     status?: string
@@ -745,6 +753,8 @@ export async function exportData(options?: {
     if (status) params.status = status
     if (group) params.group = group
     if (privacy_mode) params.privacy_mode = privacy_mode
+    if (options.filters.quality_model) params.quality_model = options.filters.quality_model
+    if (options.filters.quality_rating) params.quality_rating = options.filters.quality_rating
     if (search) params.search = search
     if (sort_by) params.sort_by = sort_by
     if (sort_order) params.sort_order = sort_order

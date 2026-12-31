@@ -111,6 +111,7 @@ func accountReadableSnapshotJSON(account *Account) []byte {
 	clone.Credentials = nil
 	clone.Groups = nil
 	clone.AccountGroups = nil
+	clone.QualityLatest = nil // SEERCAT-CUSTOM(model-quality) Keep admin evaluations out of plugins.
 	data, err := json.Marshal(&clone)
 	if err != nil {
 		return nil

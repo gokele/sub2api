@@ -189,6 +189,7 @@
           @clear="clearSelection"
           @select-page="selectPage"
           @select-all-results="handleSelectAllResults"
+          @quality="$router.push(qualityAccountTarget(selIds))"
           @toggle-schedulable="handleBulkToggleSchedulable"
         />
         <div ref="accountTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden" :aria-busy="loading" :inert="loading && accounts.length > 0">
@@ -303,6 +304,13 @@
             <div class="flex items-center gap-1.5">
               <AccountStatusIndicator :account="row" @show-temp-unsched="handleShowTempUnsched" />
             </div>
+          </template>
+          <!-- SEERCAT-CUSTOM(model-quality) -->
+          <template #cell-quality_latest="{ row }">
+            <AccountQualityCell
+              :summary="row.quality_latest"
+              @test="$router.push(qualityAccountTarget([row.id]))"
+            />
           </template>
           <template #cell-schedulable="{ row }">
             <button @click="handleToggleSchedulable(row)" :disabled="togglingSchedulable === row.id" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800" :class="[row.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-gray-200 hover:bg-gray-300 dark:bg-dark-600 dark:hover:bg-dark-500']" :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')">
@@ -474,7 +482,7 @@
     <AccountTestModal :show="showTest" :account="testingAcc" @close="closeTestModal" />
     <AccountStatsModal :show="showStats" :account="statsAcc" @close="closeStatsModal" />
     <ScheduledTestsPanel :show="showSchedulePanel" :account-id="scheduleAcc?.id ?? null" :model-options="scheduleModelOptions" @close="closeSchedulePanel" />
-    <AccountActionMenu :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
+    <AccountActionMenu :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @quality="$router.push(qualityAccountTarget([$event.id]))" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
     <SyncFromCrsModal :show="showSync" @close="showSync = false" @synced="reload" />
     <ImportDataModal :show="showImportData" @close="showImportData = false" @imported="handleDataImported" />
     <BulkEditAccountModal
@@ -526,6 +534,7 @@ import { CreateAccountModal, EditAccountModal, BulkEditAccountModal, SyncFromCrs
 import AccountTableActions from '@/components/admin/account/AccountTableActions.vue'
 import AccountTableFilters from '@/components/admin/account/AccountTableFilters.vue'
 import AccountBulkActionsBar from '@/components/admin/account/AccountBulkActionsBar.vue'
+import AccountQualityCell from '@/components/admin/account/AccountQualityCell.vue'
 import AccountActionMenu from '@/components/admin/account/AccountActionMenu.vue'
 import ImportDataModal from '@/components/admin/account/ImportDataModal.vue'
 import ReAuthAccountModal from '@/components/admin/account/ReAuthAccountModal.vue'
@@ -584,6 +593,8 @@ type AccountBulkEditTarget =
         group?: string
         search?: string
         privacy_mode?: string
+        quality_model?: string
+        quality_rating?: string
         sort_by?: string
         sort_order?: AccountSortOrder
       }
@@ -1145,11 +1156,11 @@ const toggleColumn = (key: string) => {
       console.error('Failed to load account today stats after showing column:', error)
     })
   }
-  if (key === 'scheduler_score') {
-    // The server only returns scheduler scores when this column is visible, so reload the current page immediately.
+  // SEERCAT-CUSTOM(model-quality) Request optional summaries when the column becomes visible.
+  if (key === 'scheduler_score' || key === 'quality_latest') {
     syncAccountListDerivedParams()
     load().catch((error) => {
-      console.error('Failed to reload accounts after toggling scheduler score column:', error)
+      console.error('Failed to reload accounts after toggling account column:', error)
     })
   }
 }
@@ -1159,6 +1170,7 @@ const shouldIncludeSchedulerScore = () => isColumnVisible('scheduler_score')
 const syncAccountListDerivedParams = () => {
   // Keep every load path, including auto-refresh and sorting, aligned with the current column visibility.
   const requestParams = params as any
+  requestParams.include_quality = isColumnVisible('quality_latest') ? '1' : '0'
   requestParams.include_scheduler_score = shouldIncludeSchedulerScore() ? '1' : '0'
 }
 
@@ -1181,6 +1193,7 @@ const {
     group: '',
     search: '',
     lite: '1',
+    include_quality: isColumnVisible('quality_latest') ? '1' : '0',
     include_scheduler_score: shouldIncludeSchedulerScore() ? '1' : '0',
     sort_by: sortState.sort_by,
     sort_order: sortState.sort_order
@@ -1268,9 +1281,24 @@ const reload = async () => {
   await refreshTodayStatsBatch()
 }
 
+// SEERCAT-CUSTOM(model-quality) Use the same scope for selection, exports, bulk edits and rate refresh.
+const qualityFilters = () => ({
+  ...(params.quality_model ? { quality_model: params.quality_model } : {}),
+  ...(params.quality_rating ? { quality_rating: params.quality_rating } : {})
+})
+
+const qualityAccountTarget = (ids: number[]) => ({
+  path: '/admin/model-quality',
+  query: {
+    ...(ids.length === 1 ? { account_id: String(ids[0]) } : { account_ids: ids.join(',') }),
+    ...(params.quality_model ? { model: params.quality_model } : {})
+  }
+})
+
 const buildUpstreamBillingRateFilters = () => {
   const rawParams = toRaw(params) as Record<string, unknown>
   return {
+    ...qualityFilters(),
     platform: typeof rawParams.platform === 'string' ? rawParams.platform : '',
     type: typeof rawParams.type === 'string' ? rawParams.type : '',
     status: typeof rawParams.status === 'string' ? rawParams.status : '',
@@ -1491,6 +1519,10 @@ const inAutoRefreshSilentWindow = () => {
 
 const shouldReplaceAutoRefreshRow = (current: Account, next: Account) => {
   return (
+    // SEERCAT-CUSTOM(model-quality) Rating changes do not update the account timestamp.
+    current.quality_latest?.id !== next.quality_latest?.id ||
+    current.quality_latest?.rating !== next.quality_latest?.rating ||
+    current.quality_latest?.status !== next.quality_latest?.status ||
     current.updated_at !== next.updated_at ||
     current.current_concurrency !== next.current_concurrency ||
     current.current_window_cost !== next.current_window_cost ||
@@ -1548,6 +1580,9 @@ const refreshAccountsIncrementally = async () => {
   syncAccountListDerivedParams()
   autoRefreshFetching.value = true
   try {
+    // SEERCAT-CUSTOM(model-quality) Ignore a late response after changing the model, rating or columns.
+    const requestContext = upstreamBillingRateContextKey()
+    const includeQuality = params.include_quality
     const result = await adminAPI.accounts.listWithEtag(
       pagination.page,
       pagination.page_size,
@@ -1556,6 +1591,8 @@ const refreshAccountsIncrementally = async () => {
         type?: string
         status?: string
         privacy_mode?: string
+        quality_model?: string
+        quality_rating?: string
         group?: string
         search?: string
         sort_by?: string
@@ -1565,6 +1602,7 @@ const refreshAccountsIncrementally = async () => {
       { etag: autoRefreshETag.value }
     )
 
+    if (requestContext !== upstreamBillingRateContextKey() || includeQuality !== params.include_quality) return
     if (result.etag) {
       autoRefreshETag.value = result.etag
     }
@@ -1895,6 +1933,7 @@ const allColumns = computed(() => {
     { key: 'capacity', label: t('admin.accounts.columns.capacity'), sortable: false },
     { key: 'status', label: t('admin.accounts.columns.status'), sortable: true },
     { key: 'schedulable', label: t('admin.accounts.columns.schedulable'), sortable: true },
+    { key: 'quality_latest', label: t('admin.accounts.quality.column'), sortable: false },
     { key: 'today_stats', label: t('admin.accounts.columns.todayStats'), sortable: false }
   ]
   if (!authStore.isSimpleMode) {
@@ -2155,6 +2194,7 @@ const buildBulkEditFilterSnapshot = () => {
   const rawParams = toRaw(params) as Record<string, unknown>
   const sortOrder: AccountSortOrder = rawParams.sort_order === 'desc' ? 'desc' : 'asc'
   return {
+    ...qualityFilters(),
     platform: typeof rawParams.platform === 'string' ? rawParams.platform : '',
     type: typeof rawParams.type === 'string' ? rawParams.type : '',
     status: typeof rawParams.status === 'string' ? rawParams.status : '',
@@ -2174,7 +2214,10 @@ const handleSelectAllResults = async () => {
   selectingAllResults.value = true
   try {
     const ids = await fetchAllAccountIds(
-      (page, pageSize, requestFilters) => adminAPI.accounts.list(page, pageSize, requestFilters),
+      (page, pageSize, requestFilters) => adminAPI.accounts.list(page, pageSize, {
+        ...requestFilters,
+        include_quality: '0' // SEERCAT-CUSTOM(model-quality) Keep the filters, fetch IDs without summaries.
+      }),
       filters
     )
     if (requestVersion !== selectionRequestVersion.value) return
@@ -2232,6 +2275,7 @@ const handleDataImported = () => { showImportData.value = false; reload() }
 const ACCOUNT_UNGROUPED_GROUP_QUERY_VALUE = 'ungrouped'
 const ACCOUNT_PRIVACY_MODE_UNSET_QUERY_VALUE = '__unset__'
 const buildAccountQueryFilters = () => ({
+  ...qualityFilters(),
   platform: params.platform || '',
   type: params.type || '',
   status: params.status || '',
@@ -2286,6 +2330,7 @@ const accountMatchesCurrentFilters = (account: Account) => {
 }
 const mergeRuntimeFields = (oldAccount: Account, updatedAccount: Account): Account => ({
   ...updatedAccount,
+  quality_latest: updatedAccount.quality_latest ?? oldAccount.quality_latest,
   current_concurrency: updatedAccount.current_concurrency ?? oldAccount.current_concurrency,
   current_window_cost: updatedAccount.current_window_cost ?? oldAccount.current_window_cost,
   active_sessions: updatedAccount.active_sessions ?? oldAccount.active_sessions

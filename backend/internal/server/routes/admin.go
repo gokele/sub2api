@@ -114,6 +114,34 @@ func RegisterAdminRoutes(
 		// 定时测试计划
 		registerScheduledTestRoutes(admin, h)
 
+		// SEERCAT-CUSTOM(model-quality) — keep generated documents behind admin authentication.
+		q := h.Admin.ModelQuality
+		quality := admin.Group("/model-quality", q.Guard)
+		quality.GET("/schedules", q.Schedules)
+		quality.POST("/schedules/plan", q.PlanSchedule)
+		quality.POST("/schedules", q.SaveSchedule)
+		quality.PUT("/schedules/:id", q.SaveSchedule)
+		quality.POST("/schedules/:id/disable", q.DisableSchedule)
+		quality.DELETE("/schedules/:id", q.DeleteSchedule)
+		quality.GET("/enabled", q.Enabled)
+		quality.PUT("/enabled", q.SetEnabled)
+		quality.GET("/display-rows", q.DisplayRows)
+		quality.POST("/display-rows", q.SaveDisplayRow)
+		quality.PUT("/display-rows/:id", q.SaveDisplayRow)
+		quality.DELETE("/display-rows/:id", q.DeleteDisplayRow)
+		quality.GET("/timeline", q.Timeline)
+		quality.GET("/timeline/preview", q.Preview)
+		quality.DELETE("/timeline/artworks/:id", q.HideArtwork)
+		quality.POST("/plan", q.Plan)
+		quality.POST("/jobs", q.Create)
+		quality.GET("/jobs", q.List)
+		quality.GET("/jobs/:id", q.Get)
+		quality.GET("/jobs/:id/events", q.Events)
+		quality.POST("/jobs/:id/cancel", q.Cancel)
+		quality.GET("/jobs/:id/results", q.Results)
+		quality.GET("/results/:id", q.Detail)
+		quality.PUT("/results/:id/rating", q.Rate)
+
 		// 渠道管理
 		registerChannelRoutes(admin, h)
 

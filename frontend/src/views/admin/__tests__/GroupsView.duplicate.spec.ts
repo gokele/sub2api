@@ -153,9 +153,10 @@ const BaseDialogStub = defineComponent({
   template: '<div v-if="show"><slot /><slot name="footer" /></div>'
 })
 
-function mountView() {
+function mountView(push = vi.fn()) {
   return mount(GroupsView, {
     global: {
+      mocks: { $router: { push } },
       stubs: {
         AppLayout: AppLayoutStub,
         TablePageLayout: TablePageLayoutStub,
@@ -216,6 +217,17 @@ describe('GroupsView duplicate action', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  // SEERCAT-CUSTOM(model-quality)
+  it('opens a group quality check without modifying the group', async () => {
+    const push = vi.fn()
+    const wrapper = mountView(push)
+    await flushPromises()
+    await wrapper.get('[data-testid="group-quality"]').trigger('click')
+    expect(push).toHaveBeenCalledWith({ path: '/admin/model-quality', query: { group_id: '42' } })
+    expect(duplicateGroup).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('duplicates the selected group, reports success, and refreshes the list', async () => {

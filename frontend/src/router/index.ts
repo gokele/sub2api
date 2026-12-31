@@ -276,6 +276,18 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'availableChannels.description'
     }
   },
+  // SEERCAT-CUSTOM(model-quality) — the page verifies visibility before mounting the user timeline.
+  {
+    path: '/model-quality',
+    name: 'ModelQualityTimeline',
+    component: () => import('@/views/user/ModelQualityTimelineView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Model Quality Trends',
+      titleKey: 'nav.modelQualityTimeline'
+    }
+  },
   {
     path: '/settings/mcp',
     name: 'MCP',
@@ -546,6 +558,19 @@ const routes: RouteRecordRaw[] = [
       title: 'Account Management',
       titleKey: 'admin.accounts.title',
       descriptionKey: 'admin.accounts.description'
+    }
+  },
+  // SEERCAT-CUSTOM(model-quality) — admin access only, no public test endpoint.
+  {
+    path: '/admin/model-quality',
+    name: 'AdminModelQuality',
+    component: () => import('@/views/admin/ModelQualityView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Model Quality',
+      titleKey: 'nav.modelQuality',
+      descriptionKey: 'admin.accounts.quality.description'
     }
   },
   {

@@ -1,0 +1,51 @@
+// SEERCAT-CUSTOM(model-quality) — manually curated, private by default.
+package service
+
+import (
+	"context"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+)
+
+func (s *ModelQualityService) DisplayRows(ctx context.Context) ([]QualityDisplayRow, error) {
+	return s.repo.DisplayRows(ctx)
+}
+func (s *ModelQualityService) SaveDisplayRow(ctx context.Context, row QualityDisplayRow) (*QualityDisplayRow, error) {
+	row.DisplayName = strings.TrimSpace(row.DisplayName)
+	if row.ID < 0 || row.TargetID < 1 || (row.Kind != "account" && row.Kind != "group") || row.SortOrder < 0 || row.SortOrder > 999999 ||
+		row.DisplayName == "" || utf8.RuneCountInString(row.DisplayName) > 80 || strings.IndexFunc(row.DisplayName, unicode.IsControl) >= 0 {
+		return nil, infraerrors.BadRequest("INVALID_QUALITY_ROW", "Invalid display row")
+	}
+	return s.repo.SaveDisplayRow(ctx, row)
+}
+func (s *ModelQualityService) DeleteDisplayRow(ctx context.Context, id int64) error {
+	return s.repo.DeleteDisplayRow(ctx, id)
+}
+func (s *ModelQualityService) HideArtwork(ctx context.Context, id int64) error {
+	return s.repo.HideArtwork(ctx, id)
+}
+func (s *ModelQualityService) TimelineEnabled(ctx context.Context) (bool, error) {
+	return s.repo.TimelineEnabled(ctx)
+}
+func (s *ModelQualityService) SetTimelineEnabled(ctx context.Context, enabled bool) error {
+	return s.repo.SetTimelineEnabled(ctx, enabled)
+}
+func (s *ModelQualityService) Timeline(ctx context.Context, scope QualityTimelineScope, before int64, page int) ([]QualityTimelineRow, int, error) {
+	return s.repo.Timeline(ctx, scope, before, page)
+}
+func (s *ModelQualityService) TimelinePreview(ctx context.Context, scope QualityTimelineScope, rowID, hour int64, index int) (*QualityTimelinePreview, error) {
+	result, err := s.repo.TimelinePreview(ctx, scope, rowID, hour, index)
+	if err != nil {
+		return nil, err
+	}
+	// Never return raw provider output via the timeline. Administrators can
+	// intentionally inspect the unmodified source on the separate results page.
+	out := &QualityTimelinePreview{Time: result.Time, HTML: sanitizeQualityAnimation(result.HTML)}
+	if !scope.User {
+		out.ResultID = result.ResultID
+	}
+	return out, nil
+}

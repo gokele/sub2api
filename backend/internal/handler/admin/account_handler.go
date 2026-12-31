@@ -183,6 +183,10 @@ type BulkUpdateAccountsRequest struct {
 }
 
 type BulkUpdateAccountFilters struct {
+	// SEERCAT-CUSTOM(model-quality)
+	QualityModel  string `json:"quality_model"`
+	QualityRating string `json:"quality_rating"`
+
 	Platform    string `json:"platform"`
 	Type        string `json:"type"`
 	Status      string `json:"status"`
@@ -201,6 +205,9 @@ type CheckMixedChannelRequest struct {
 // AccountWithConcurrency extends Account with real-time concurrency info
 type AccountWithConcurrency struct {
 	*dto.Account
+	// SEERCAT-CUSTOM(model-quality)
+	QualityLatest *service.AccountQualitySummary `json:"quality_latest,omitempty"`
+
 	simpleMode         bool                         `json:"-"`
 	CurrentConcurrency int                          `json:"current_concurrency"`
 	SchedulerScore     *AccountSchedulerScore       `json:"scheduler_score,omitempty"`
@@ -216,6 +223,9 @@ type AccountWithConcurrency struct {
 // so groups/account_groups never appear in the list payload.
 type AccountListItemWithConcurrency struct {
 	*dto.AccountListItem
+	// SEERCAT-CUSTOM(model-quality)
+	QualityLatest *service.AccountQualitySummary `json:"quality_latest,omitempty"`
+
 	CurrentConcurrency int                          `json:"current_concurrency"`
 	SchedulerScore     *AccountSchedulerScore       `json:"scheduler_score,omitempty"`
 	SchedulerScores    []AccountSchedulerGroupScore `json:"scheduler_scores,omitempty"`
@@ -678,7 +688,15 @@ func (h *AccountHandler) List(c *gin.Context) {
 		}
 	}
 
-	accounts, total, err := h.adminService.ListAccounts(c.Request.Context(), page, pageSize, platform, accountType, status, search, groupID, privacyMode, sortBy, sortOrder)
+	// SEERCAT-CUSTOM(model-quality) Only opt in to the summary on the admin list.
+	model, rating := c.Query("quality_model"), c.Query("quality_rating")
+	includeQuality := parseBoolQueryWithDefault(c.Query("include_quality"), model != "" || rating != "")
+	listCtx, err := service.WithAdminAccountQuality(c.Request.Context(), model, rating, includeQuality)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	accounts, total, err := h.adminService.ListAccounts(listCtx, page, pageSize, platform, accountType, status, search, groupID, privacyMode, sortBy, sortOrder)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -723,7 +741,7 @@ func (h *AccountHandler) List(c *gin.Context) {
 		}
 	}
 	if includeSchedulerScore && pageHasOpenAIAccounts {
-		schedulerFilterPool := h.listAccountSchedulerScoreFilterPool(c.Request.Context(), platform, accountType, status, search, groupID, privacyMode)
+		schedulerFilterPool := h.listAccountSchedulerScoreFilterPool(listCtx, platform, accountType, status, search, groupID, privacyMode) // SEERCAT-CUSTOM(model-quality)
 		schedulerScores, schedulerGroupScores = h.buildOpenAIAccountSchedulerScores(c.Request.Context(), accounts, schedulerFilterPool)
 	}
 
@@ -818,6 +836,11 @@ func (h *AccountHandler) List(c *gin.Context) {
 			SchedulerScores:    schedulerGroupScores[acc.ID],
 		}
 
+		// SEERCAT-CUSTOM(model-quality) Include in both list ETags.
+		if includeQuality {
+			item.QualityLatest = acc.QualityLatest
+		}
+
 		// 添加窗口费用（仅当启用时）
 		if windowCosts != nil {
 			if cost, ok := windowCosts[acc.ID]; ok {
@@ -850,6 +873,7 @@ func (h *AccountHandler) List(c *gin.Context) {
 			item := result[i]
 			compact[i] = AccountListItemWithConcurrency{
 				AccountListItem:    dto.AccountListItemFromAccount(item.Account),
+				QualityLatest:      item.QualityLatest, // SEERCAT-CUSTOM(model-quality)
 				CurrentConcurrency: item.CurrentConcurrency,
 				SchedulerScore:     item.SchedulerScore,
 				SchedulerScores:    item.SchedulerScores,
@@ -2415,6 +2439,10 @@ func toServiceBulkUpdateAccountFilters(filters *BulkUpdateAccountFilters) *servi
 		return nil
 	}
 	return &service.BulkUpdateAccountFilters{
+		// SEERCAT-CUSTOM(model-quality)
+		QualityModel:  filters.QualityModel,
+		QualityRating: filters.QualityRating,
+
 		Platform:    filters.Platform,
 		Type:        filters.Type,
 		Status:      filters.Status,

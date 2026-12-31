@@ -81,7 +81,7 @@ const makeAccounts = (count: number) => Array.from({ length: count }, (_, index)
 
 const AccountBulkActionsBarStub = {
   props: ['selectedIds', 'totalResults', 'selectingAll', 'allResultsSelected'],
-  emits: ['select-all-results', 'select-page', 'clear', 'refresh-token'],
+  emits: ['quality', 'select-all-results', 'select-page', 'clear', 'refresh-token'],
   template: `
     <div>
       <span data-test="selected-count">{{ selectedIds.length }}</span>
@@ -96,12 +96,13 @@ const AccountBulkActionsBarStub = {
 }
 
 const AccountTableFiltersStub = {
-  emits: ['change'],
+  emits: ['change', 'update:filters'],
   template: '<button data-test="change-filter" @click="$emit(\'change\')">change filter</button>'
 }
 
-const mountView = () => mount(AccountsView, {
+const mountView = (push = vi.fn()) => mount(AccountsView, {
   global: {
+    mocks: { $router: { push } },
     stubs: {
       AppLayout: { template: '<div><slot /></div>' },
       TablePageLayout: {
@@ -241,6 +242,52 @@ describe('admin AccountsView select all filtered results', () => {
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
     expect(wrapper.get('[data-test="total-results"]').text()).toBe('1')
+    wrapper.unmount()
+  })
+
+  // SEERCAT-CUSTOM(model-quality) Preserve filter scope even on pages not displayed.
+  it('opens quality checks with all matching IDs and the chosen model', async () => {
+    const filters = { quality_model: 'sample-model', quality_rating: 'suspect' }
+    listAccounts.mockImplementation(async (_page: number, pageSize: number) => ({
+      items: makeAccounts(pageSize === 1000 ? 3 : 1), total: 3, page: 1, page_size: pageSize, pages: 1
+    }))
+    const push = vi.fn()
+    const wrapper = mountView(push)
+    await flushPromises()
+    expect(listAccounts.mock.calls[0][2].include_quality).toBe('1')
+    wrapper.getComponent(AccountTableFiltersStub).vm.$emit('update:filters', filters)
+    await wrapper.get('[data-test="select-page"]').trigger('click')
+    const bar = wrapper.getComponent(AccountBulkActionsBarStub)
+    bar.vm.$emit('quality')
+    expect(push).toHaveBeenCalledWith({
+      path: '/admin/model-quality', query: { account_id: '1', model: 'sample-model' }
+    })
+    await wrapper.get('[data-test="select-all-results"]').trigger('click')
+    await flushPromises()
+    expect(listAccounts).toHaveBeenCalledWith(1, 1000, expect.objectContaining({ ...filters, include_quality: '0' }))
+    bar.vm.$emit('quality')
+    expect(push).toHaveBeenLastCalledWith({
+      path: '/admin/model-quality', query: { account_ids: '1,2,3', model: 'sample-model' }
+    })
+    wrapper.unmount()
+  })
+
+  it('requests quality summaries only while the column is visible', async () => {
+    localStorage.setItem('account-hidden-columns', JSON.stringify(['quality_latest']))
+    listAccounts.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(listAccounts.mock.calls[0][2].include_quality).toBe('0')
+    await wrapper.get('button[title="admin.accounts.moreActions"]').trigger('click')
+    await flushPromises()
+    const button = Array.from(document.body.querySelectorAll('button')).find(
+      (item) => item.textContent?.trim() === 'admin.accounts.quality.column'
+    )
+    expect(button).toBeDefined()
+    button!.click()
+    await flushPromises()
+    expect(listAccounts).toHaveBeenCalledTimes(2)
+    expect(listAccounts.mock.calls[1][2].include_quality).toBe('1')
     wrapper.unmount()
   })
 

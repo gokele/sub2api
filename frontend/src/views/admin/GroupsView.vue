@@ -390,6 +390,17 @@
                 <Icon name="edit" size="sm" />
                 <span class="text-xs">{{ t("common.edit") }}</span>
               </button>
+              <!-- SEERCAT-CUSTOM(model-quality) -->
+              <button
+                type="button"
+                data-testid="group-quality"
+                :title="t('admin.accounts.quality.action')"
+                @click="$router.push({ path: '/admin/model-quality', query: { group_id: String(row.id) } })"
+                class="flex flex-col items-center gap-0.5 whitespace-nowrap rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+              >
+                <Icon name="beaker" size="sm" />
+                <span class="text-xs">{{ t("admin.accounts.quality.action") }}</span>
+              </button>
               <button
                 v-if="!authStore.isSimpleMode"
                 data-testid="group-duplicate"

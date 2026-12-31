@@ -1127,6 +1127,9 @@ func (r *accountRepository) accountListFilteredQuery(platform, accountType, stat
 
 func (r *accountRepository) ListWithFilters(ctx context.Context, params pagination.PaginationParams, platform, accountType, status, search string, groupID int64, privacyMode string) ([]service.Account, *pagination.PaginationResult, error) {
 	q := r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode)
+	// SEERCAT-CUSTOM(model-quality) Filter before both count and pagination.
+	quality := service.AdminAccountQualityFromContext(ctx)
+	filterLatestAccountQuality(q, quality)
 	// Clone before Count so interceptor-appended predicates (SoftDeleteMixin's
 	// deleted_at IS NULL) don't accumulate on the shared builder and pollute the
 	// subsequent list query. Same pattern used in group_repo/promo_code_repo/user_repo
@@ -1152,11 +1155,20 @@ func (r *accountRepository) ListWithFilters(ctx context.Context, params paginati
 	if err != nil {
 		return nil, nil, err
 	}
+	// SEERCAT-CUSTOM(model-quality)
+	if quality.Include {
+		if err := r.loadLatestAccountQuality(ctx, outAccounts, quality.Model); err != nil {
+			return nil, nil, err
+		}
+	}
 	return outAccounts, paginationResultFromTotal(int64(total), params), nil
 }
 
 func (r *accountRepository) ListAllWithFilters(ctx context.Context, platform, accountType, status, search string, groupID int64, privacyMode string) ([]service.Account, error) {
-	accounts, err := r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode).All(ctx)
+	// SEERCAT-CUSTOM(model-quality) Keep the scheduler score scope aligned with the table.
+	q := r.accountListFilteredQuery(platform, accountType, status, search, groupID, privacyMode)
+	filterLatestAccountQuality(q, service.AdminAccountQualityFromContext(ctx))
+	accounts, err := q.All(ctx)
 	if err != nil {
 		return nil, err
 	}

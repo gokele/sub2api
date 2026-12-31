@@ -61,8 +61,14 @@ func (h *AccountHandler) GetUpstreamBillingRates(c *gin.Context) {
 		}
 	}
 
+	// SEERCAT-CUSTOM(model-quality) Match the accounts shown in the filtered list.
+	ctx, err := service.WithAdminAccountQuality(c.Request.Context(), c.Query("quality_model"), c.Query("quality_rating"), false)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
 	accounts, total, err := h.adminService.ListAccounts(
-		c.Request.Context(), page, pageSize, platform, accountType, status,
+		ctx, page, pageSize, platform, accountType, status,
 		search, groupID, privacyMode, sortBy, sortOrder,
 	)
 	if err != nil {

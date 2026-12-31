@@ -1,5 +1,24 @@
 export default {
     accounts: {
+      // SEERCAT-CUSTOM(model-quality)
+      quality: {
+        description: '用同一条提示词对比不同账号生成的动画',
+        action: '质量检测',
+        column: '模型质量',
+        filter: '质量筛选',
+        all: '全部评价',
+        model: '检测模型 ID',
+        modelHint: '仅填写模型 ID 会切换显示的结果。选择评价后才能缩小账号范围。',
+        clear: '清除质量筛选',
+        excellent: '优秀',
+        normal: '正常',
+        suspect: '疑似降智',
+        unrated: '待评价',
+        failed: '检测失败',
+        untested: '未检测',
+        review: '查看检测结果',
+        batchLimit: '每次最多检测 500 个账号，请缩小筛选范围。'
+      },
       title: '账号管理',
       description: '管理 AI 平台账号和 Cookie',
       createAccount: '添加账号',

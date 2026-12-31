@@ -564,6 +564,11 @@ func (h *AccountHandler) resolveExportAccounts(ctx context.Context, ids []int64,
 		}
 	}
 
+	// SEERCAT-CUSTOM(model-quality) Apply the predicate without exporting quality data.
+	ctx, err := service.WithAdminAccountQuality(ctx, c.Query("quality_model"), c.Query("quality_rating"), false)
+	if err != nil {
+		return nil, err
+	}
 	return h.listAccountsFiltered(ctx, platform, accountType, status, search, groupID, privacyMode, sortBy, sortOrder)
 }
 

@@ -1544,6 +1544,12 @@ func (s *adminServiceImpl) resolveBulkUpdateTargetIDs(ctx context.Context, filte
 		groupID = parsedGroupID
 	}
 
+	// SEERCAT-CUSTOM(model-quality) Apply the same predicate on every page before bulk writes.
+	ctx, err := WithAdminAccountQuality(ctx, filters.QualityModel, filters.QualityRating, false)
+	if err != nil {
+		return nil, err
+	}
+
 	const pageSize = 500
 	page := 1
 	accountIDs := make([]int64, 0, pageSize)

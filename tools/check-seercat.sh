@@ -19,12 +19,16 @@ bash -n tools/seercat-package.sh
 (
   cd backend
   go test -mod=readonly -tags=unit ./internal/pkg/antigravity ./internal/pkg/geminicli
+  # SEERCAT-CUSTOM(model-quality) — isolate probes, admin metadata and user previews.
+  go test -mod=readonly -tags=unit -count=1 ./internal/service ./internal/handler/admin ./internal/repository -run '^Test(ModelQuality|AccountReadableSnapshot)'
   # SEERCAT-CUSTOM(gpt63-persistent) — keep the account flag in scheduler snapshots.
   go test -mod=readonly -tags=unit ./internal/repository -run '^TestSchedulerCacheGPT63PersistentCompat$'
   go test -mod=readonly -tags=unit -count=1 ./internal/service -run '^Test(GPT63|UpdateService|[A-Za-z0-9_]*ReasoningEffort|WSPassthroughUsageMeta)'
 )
 (
   cd frontend
+  # SEERCAT-CUSTOM(model-quality) — include the admin, user and shared preview flows.
+  ./node_modules/.bin/vitest run --maxWorkers=4 --minWorkers=1 Quality
   ./node_modules/.bin/vitest run --maxWorkers=4 --minWorkers=1 \
     src/components/common/__tests__/VersionBadge.restart.spec.ts \
     src/components/common/__tests__/VersionBadge.spec.ts \

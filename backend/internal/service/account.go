@@ -69,6 +69,9 @@ type Account struct {
 	GroupIDs      []int64
 	Groups        []*Group
 
+	// SEERCAT-CUSTOM(model-quality) Only populated by an explicit admin list projection.
+	QualityLatest *AccountQualitySummary `json:"-"`
+
 	// Prepared before publication, never mutated by readers. Account is
 	// copied by value, so it must not embed a mutex or an atomic.Pointer.
 	preparedMapping     *accountMappingSnapshot

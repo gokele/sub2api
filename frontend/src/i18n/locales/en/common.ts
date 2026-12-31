@@ -182,6 +182,8 @@ export default {
     modelPlaza: 'Model Plaza',
     subscriptions: 'Subscriptions',
     accounts: 'Accounts',
+    // SEERCAT-CUSTOM(model-quality)
+    modelQuality: 'Model Quality',
     plugins: 'Plugins',
     proxies: 'Proxies',
     redeemCodes: 'Redeem Codes',
@@ -209,6 +211,9 @@ export default {
     channelPricing: 'Channel Pricing',
     channelMonitor: 'Channel Monitor',
     channelStatus: 'Channel Status',
+    // SEERCAT-CUSTOM(model-quality)
+    modelQualityTimeline: 'Model Quality Trends',
+    modelQualityUnavailable: 'Model quality trends are currently unavailable.',
     riskControl: 'Risk Control',
     securityAudit: 'Security Audit',
     contentModeration: 'Content Moderation',

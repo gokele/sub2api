@@ -199,6 +199,8 @@ import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
+// SEERCAT-CUSTOM(model-quality)
+import { useModelQualityTimelineAccess } from '@/composables/useModelQualityTimelineAccess'
 
 interface NavItem {
   path: string
@@ -245,6 +247,8 @@ const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
+// SEERCAT-CUSTOM(model-quality)
+const qualityTimelineAccess = useModelQualityTimelineAccess('sidebar')
 
 const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
 const mobileOpen = computed(() => appStore.mobileOpen)
@@ -475,6 +479,11 @@ const ServerIcon = {
         })
       ]
     )
+}
+
+// SEERCAT-CUSTOM(model-quality)
+const ModelQualityIcon = {
+  render: () => h(Icon, { name: 'beaker' })
 }
 
 const PluginIcon = {
@@ -722,6 +731,8 @@ function channelNavItems(): NavItem[] {
   return [
     { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, featureFlag: flagAvailableChannels },
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
+    // SEERCAT-CUSTOM(model-quality) — admins already have the full quality dashboard.
+    { path: '/model-quality', label: t('nav.modelQualityTimeline'), icon: ModelQualityIcon, featureFlag: () => !isAdmin.value && qualityTimelineAccess.value === 'enabled' },
   ]
 }
 
@@ -808,6 +819,8 @@ const adminNavItems = computed((): NavItem[] => {
     // 「仅充值」站点连管理端的「订阅管理」入口也一并收起（路由本身不拦截）。
     { path: '/admin/subscriptions', label: t('nav.subscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription },
     { path: '/admin/accounts', label: t('nav.accounts'), icon: GlobeIcon },
+    // SEERCAT-CUSTOM(model-quality)
+    { path: '/admin/model-quality', label: t('nav.modelQuality'), icon: ModelQualityIcon },
     { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement },
     { path: '/admin/announcements', label: t('nav.announcements'), icon: BellIcon },
     { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },

@@ -25,6 +25,15 @@ func RegisterUserRoutes(
 	// 用户管理面变更类操作入审计（含 TOTP 启用/禁用、step-up 验证、密码修改等安全事件）
 	authenticated.Use(gin.HandlerFunc(auditLog))
 	{
+		// SEERCAT-CUSTOM(model-quality) Authenticated, read-only group timeline.
+		if h.Admin != nil && h.Admin.ModelQuality != nil {
+			q := h.Admin.ModelQuality
+			quality := authenticated.Group("/model-quality", q.ReaderGuard)
+			quality.GET("/enabled", q.Enabled)
+			quality.GET("/timeline", q.UserTimeline)
+			quality.GET("/timeline/preview", q.UserPreview)
+		}
+
 		// 用户接口
 		user := authenticated.Group("/user")
 		{

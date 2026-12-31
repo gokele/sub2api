@@ -483,6 +483,10 @@ type BulkUpdateAccountsInput struct {
 }
 
 type BulkUpdateAccountFilters struct {
+	// SEERCAT-CUSTOM(model-quality)
+	QualityModel  string
+	QualityRating string
+
 	Platform    string
 	Type        string
 	Status      string

@@ -2,6 +2,15 @@
 
 本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.34](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.34)。上游提交为 [73c6954c4](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
 
+<!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
+## 2026-12-31 · v0.2.34-seerCat.2 · 模型质量检测与分组时间线
+
+上游基线仍为 [v0.2.34](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)。上一份 Linux amd64 安装包见 [v0.2.34-seerCat.1](https://github.com/gokele/sub2api/releases/tag/v0.2.34-seerCat.1)。
+
+- 管理员可用同一条提示词检测单账号、分组或一批账号。服务端保存任务并执行手动或定时检测，提供进度、取消、预览、对比、人工评价和筛选。
+- 增加分组和账号时间线，支持管理展示行和移除作品。用户端默认关闭，只向已登录且有权使用该分组的用户提供对应分组的动画预览。
+- 迁移 256 增加独立数据表，检测历史、源码、动画和人工评级从任务创建起保留 168 小时。计划和展示设置独立保存。验证方法见[维护规则](AGENTS.md)，操作步骤见[本版发布说明](docs/releases/v0.2.34-seerCat.2.md)。
+
 <!-- SEERCAT-CUSTOM(fork-update) SEERCAT-CUSTOM(gpt63-persistent) -->
 ## 2026-12-31 · v0.2.34-seerCat.1 · 同步上游 v0.2.34
 

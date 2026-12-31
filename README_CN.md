@@ -88,6 +88,11 @@ AI Studio 沿用 `GEMINI_OAUTH_CLIENT_ID` 和 `GEMINI_OAUTH_CLIENT_SECRET`。刷
 
 ## 后台在线更新
 
+<!-- SEERCAT-CUSTOM(model-quality) -->
+升级至 [v0.2.34-seerCat.2](docs/releases/v0.2.34-seerCat.2.md) 前，请先备份 PostgreSQL、配置、数据目录和原程序。启动时自动执行迁移 256，创建检测任务、结果、展示行、开关和计划表。无需新增配置、进程或系统定时任务。用户端展示和新建定时任务默认关闭。
+
+检测记录按创建时间保留 7 天。到期即停止提供查询，服务启动时和运行期间每 5 分钟清理到期数据。自行下载的 HTML 和数据库备份按你的备份策略管理。若使用反向代理，请保持管理接口不缓存，并让 SSE 事件及时转发。页面断开不取消任务，如需停止请在「模型质量检测」中取消。
+
 <!-- SEERCAT-CUSTOM(fork-update) -->
 升级到 [v0.2.34-seerCat.1](docs/releases/v0.2.34-seerCat.1.md) 前，请备份数据库、程序、数据目录和配置。迁移 255 会补建缺失的告警静默表和索引。若客户端对 503 自动重试，请留意渠道禁用的模型现在返回 404（`model_not_found`）。请核对渠道配置或更换模型。
 
