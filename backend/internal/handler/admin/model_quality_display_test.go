@@ -29,6 +29,7 @@ type qualityDisplayRepo struct {
 	switchErr       error
 	lastScope       service.QualityTimelineScope
 	reads           int
+	artwork         string
 }
 
 func (*qualityDisplayRepo) Claim(context.Context) (int64, error)     { return 0, nil }
@@ -93,6 +94,9 @@ func (r *qualityDisplayRepo) Timeline(_ context.Context, scope service.QualityTi
 func (r *qualityDisplayRepo) TimelinePreview(_ context.Context, scope service.QualityTimelineScope, row, hour int64, index int) (*service.QualityTimelinePreview, error) {
 	if !r.readable(scope) || row != 12 || index != 0 || r.hidden {
 		return nil, sql.ErrNoRows
+	}
+	if r.artwork != "" {
+		return &service.QualityTimelinePreview{ResultID: 85, Time: time.Unix(hour, 0).UTC(), HTML: r.artwork}, nil
 	}
 	// Deliberately return a private ID even for readers to exercise the second
 	// projection in the service, independent of SQL's CASE expression.
@@ -306,4 +310,64 @@ func TestModelQualityDisplayAdminRemoveArtwork(t *testing.T) {
 	f.repo.enabled = true
 	f.role = service.RoleUser
 	f.send(t, "GET", qualityReaderPath+preview, "", http.StatusNotFound)
+}
+
+// SEERCAT-CUSTOM(model-quality) Originals are available only through the same
+// authenticated group selector. Anonymous requests can only get an empty player.
+func TestModelQualityDisplayOriginalPlayback(t *testing.T) {
+	f := newQualityDisplayFixture(t)
+	hour := time.Now().Truncate(time.Hour).Unix() - 3600
+	view := fmt.Sprintf("%s/timeline/preview?hour=%d&row_id=12&format=html", qualityReaderPath, hour)
+	f.repo.artwork = `<!doctype html><svg><rect/></svg><script>requestAnimationFrame(spin)</script>`
+	f.role = service.RoleUser
+	f.send(t, "GET", view, "", http.StatusForbidden)
+	f.repo.enabled = true
+	f.userID = 0
+	f.send(t, "GET", view, "", http.StatusForbidden)
+	f.userID = 23
+	f.send(t, "GET", view+"&kind=account", "", http.StatusForbidden)
+	var got service.QualityTimelinePreview
+	data := f.send(t, "GET", view, "", http.StatusOK)
+	require.NoError(t, json.Unmarshal(data, &got))
+	require.Equal(t, f.repo.artwork, got.HTML)
+	require.Zero(t, got.ResultID)
+	require.True(t, f.repo.lastScope.OriginalHTML)
+	f.groups.allowed = nil
+	f.send(t, "GET", view+"&allowed_group_ids=42", "", http.StatusNotFound)
+	f.role = service.RoleAdmin
+	data = f.send(t, "GET", strings.Replace(view, qualityReaderPath, qualityAdminPath, 1)+"&kind=account", "", http.StatusOK)
+	require.NoError(t, json.Unmarshal(data, &got))
+	require.Equal(t, int64(85), got.ResultID)
+	require.Equal(t, f.repo.artwork, got.HTML)
+	f.repo.hidden = true
+	f.send(t, "GET", view, "", http.StatusNotFound)
+}
+
+func TestModelQualityPlayerIsolation(t *testing.T) {
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Header("X-Frame-Options", "DENY")
+		c.Header("Content-Security-Policy", "default-src 'self'")
+		c.Next()
+	})
+	h := &ModelQualityHandler{}
+	r.GET("/model-quality/player", h.Player)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/model-quality/player?html=unexpected&result_id=123", nil))
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, "SAMEORIGIN", w.Header().Get("X-Frame-Options"))
+	require.Equal(t, "no-referrer", w.Header().Get("Referrer-Policy"))
+	require.Equal(t, "off", w.Header().Get("X-DNS-Prefetch-Control"))
+	require.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
+	policy := w.Header().Get("Content-Security-Policy")
+	for _, rule := range []string{"sandbox allow-scripts;", "default-src 'none'", "script-src 'unsafe-inline'", "connect-src 'none'", "worker-src 'none'", "frame-src 'none'", "frame-ancestors 'self'", "form-action 'none'", "base-uri 'none'"} {
+		require.Contains(t, policy, rule)
+	}
+	page := w.Body.String()
+	for _, text := range []string{"allow-same-origin", "allow-top-navigation", "allow-popups", "allow-downloads", "unexpected", "result_id", "unsafe-eval"} {
+		require.NotContains(t, policy+page, text)
+	}
+	require.Contains(t, page, "frame.setAttribute('sandbox', 'allow-scripts')")
+	require.Contains(t, page, "frame.srcdoc = html")
+	require.Contains(t, page, "location.origin, [channel.port2]")
 }

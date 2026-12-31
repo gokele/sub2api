@@ -118,6 +118,16 @@ func (h *ModelQualityHandler) Detail(c *gin.Context) {
 	v, err := h.svc.Detail(c.Request.Context(), id)
 	qualityReply(c, v, err)
 }
+
+// SEERCAT-CUSTOM(model-quality) Delete the generated document, not the sample record.
+func (h *ModelQualityHandler) DeleteArtwork(c *gin.Context) {
+	id, ok := qualityID(c)
+	if !ok {
+		return
+	}
+	qualityReply(c, gin.H{"deleted": true}, h.svc.DeleteArtwork(c.Request.Context(), id))
+}
+
 func (h *ModelQualityHandler) Rate(c *gin.Context) {
 	id, ok := qualityID(c)
 	if !ok {

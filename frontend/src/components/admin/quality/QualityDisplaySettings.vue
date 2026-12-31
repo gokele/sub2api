@@ -115,7 +115,7 @@ import { positiveId } from './qualityLabels'
 
 const zh = {
   publicTitle: '用户端分组时间线', scope: '默认关闭。开启后，用户只能查看已授权分组中设为展示的行。账号行始终仅管理员可见。',
-  enable: '开启用户端分组时间线？', enableHint: '已设为展示的分组名称和检测作品将对有该分组权限的用户可见。请先核对展示名称。',
+  enable: '开启用户端分组时间线？', enableHint: '有该分组权限的用户可以查看展示名称和作品，并取得原始 HTML 源码。作品会在隔离框中自动播放，请先核对展示内容。',
   rows: '时间线展示行', add: '新增展示行', edit: '编辑', editRow: '编辑展示行', remove: '删除',
   empty: '还没有展示行。添加一个分组或账号，设置它在时间线中的名称和顺序。',
   hidden: '已隐藏', authorized: '授权用户可见', adminOnly: '仅管理员可见', group: '分组', account: '账号', kind: '展示类型',
@@ -128,7 +128,7 @@ const zh = {
 }
 const en: typeof zh = {
   publicTitle: 'Group timeline for users', scope: 'Off by default. Users can only see visible rows for groups they can access. Account rows are always admin-only.',
-  enable: 'Enable the group timeline for users?', enableHint: 'Authorized users will see the display names and test output for visible groups. Review these names before enabling.',
+  enable: 'Enable the group timeline for users?', enableHint: 'Authorized users can see the display names and access the original HTML, which plays in a sandboxed frame. Check the artwork before enabling.',
   rows: 'Timeline rows', add: 'Add row', edit: 'Edit', editRow: 'Edit row', remove: 'Delete',
   empty: 'Add a group or account to set its display name and position on the timeline.',
   hidden: 'Hidden', authorized: 'Authorized users', adminOnly: 'Admins only', group: 'Group', account: 'Account', kind: 'Row type',

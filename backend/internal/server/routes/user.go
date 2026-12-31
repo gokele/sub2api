@@ -28,6 +28,9 @@ func RegisterUserRoutes(
 		// SEERCAT-CUSTOM(model-quality) Authenticated, read-only group timeline.
 		if h.Admin != nil && h.Admin.ModelQuality != nil {
 			q := h.Admin.ModelQuality
+			// SEERCAT-CUSTOM(model-quality) Static, sandboxed player only. All
+			// artwork still requires the authenticated preview or detail routes.
+			v1.GET("/model-quality/player", q.Player)
 			quality := authenticated.Group("/model-quality", q.ReaderGuard)
 			quality.GET("/enabled", q.Enabled)
 			quality.GET("/timeline", q.UserTimeline)

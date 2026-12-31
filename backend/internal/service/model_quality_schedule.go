@@ -92,7 +92,14 @@ func (s *ModelQualityService) SaveSchedule(ctx context.Context, creator int64, p
 	return s.repo.SaveSchedule(ctx, p)
 }
 func (s *ModelQualityService) Schedules(ctx context.Context) ([]QualitySchedule, error) {
-	return s.repo.Schedules(ctx)
+	plans, err := s.repo.Schedules(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range plans {
+		plans[i].Input.limitGroupSample()
+	}
+	return plans, nil
 }
 func (s *ModelQualityService) DisableSchedule(ctx context.Context, id, revision int64) error {
 	return s.repo.DisableSchedule(ctx, id, revision)

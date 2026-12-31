@@ -14,7 +14,8 @@ const fixtures = vi.hoisted(() => ({
   download: vi.fn(),
   api: {
     list: vi.fn(), plan: vi.fn(), create: vi.fn(), get: vi.fn(), results: vi.fn(),
-    detail: vi.fn(), watch: vi.fn(), rate: vi.fn(), cancel: vi.fn(), timeline: vi.fn(), preview: vi.fn()
+    detail: vi.fn(), watch: vi.fn(), rate: vi.fn(), cancel: vi.fn(), timeline: vi.fn(), preview: vi.fn(),
+    deleteArtwork: vi.fn(), hideArtwork: vi.fn()
   }
 }))
 vi.mock('vue-router', () => ({
@@ -39,6 +40,7 @@ vi.mock('file-saver', () => ({ saveAs: fixtures.download }))
 const { api } = fixtures
 const prompt = '建一个 HTML，内容是 SVG 绘制一个鹈鹕骑自行车的 2D 动画，你不需要任何测试'
 const plan = { total: 2, eligible: 1, skipped: 1, requests: 1, prompt, plan_token: 'reviewed' }
+const groupPlan = { ...plan, total: 1, skipped: 0, first_account_id: 12, first_account_name: 'Alice' }
 const job: QualityJob = {
   id: 46, model: 'demo', effort: 'high', repeats: 2, concurrency: 3, created_at: '2026-12-31T10:01:00Z',
   status: 'completed', total: 2, finished: 2, skipped: 0, failed: 0, prompt
@@ -65,7 +67,7 @@ function render(query: Record<string, string>) {
   return mount(ModelQualityView, {
     global: { stubs: {
       BaseDialog: { props: ['show', 'title'], template: '<section role="dialog" v-if="show" @keydown.esc="$emit(\'close\')"><h3>{{title}}</h3><slot /><slot name="footer"/></section>' },
-      QualityPreview: { template: '<aside class="mock-animation"/>' },
+      QualityPreview: { props: ['html'], template: '<aside class="mock-animation">{{ html }}</aside>' },
       QualitySchedules: { template: '<button type="button" @click="$emit(\'open\', 97)">Open scheduled run</button>' },
       Icon: true,
       Select: true
@@ -120,8 +122,7 @@ describe('ModelQualityView', () => {
   })
   it.each([
     [{ account_id: '12' }, { account_ids: [12] }],
-    [{ account_ids: '12,10,12,invalid' }, { account_ids: [12, 10] }],
-    [{ group_id: '7' }, { group_id: 7 }]
+    [{ account_ids: '12,10,12,invalid' }, { account_ids: [12, 10] }]
   ])('requires a reviewed plan for %o', async (query, target) => {
     const view = render({ ...query, model: 'demo' })
     await flushPromises()
@@ -143,9 +144,52 @@ describe('ModelQualityView', () => {
     expect(view.text()).toContain('model-a')
     expect(view.text()).toContain('model-b')
   })
-  it('requires a second confirmation if membership changes after the estimate', async () => {
+  it('limits a multi-member group to one request and identifies the first account before confirmation', async () => {
+    api.plan.mockResolvedValueOnce(groupPlan)
+    const view = render({ group_id: '7', model: 'demo' })
+    await flushPromises()
+    expect(view.find('#quality-repeats').exists()).toBe(false)
+    expect(view.find('#quality-concurrency').exists()).toBe(false)
+    expect(view.get('[data-testid=quality-estimate]').text()).toBe('1')
+    expect(view.get('form').text()).toContain('按账号名称升序')
+    expect(view.get('form').text()).toContain('不换号')
+    await view.get('form').trigger('submit')
+    await flushPromises()
+    const input = { group_id: 7, model: 'demo', effort: '', repeats: 1, concurrency: 1 }
+    expect(api.plan).toHaveBeenCalledWith(input)
+    expect(api.create).not.toHaveBeenCalled()
+    expect(view.get('[data-testid=quality-first-account]').text()).toContain('Alice #12')
+    expect(view.get('[role=dialog]').text()).not.toMatch(/每账号次数|并发数/)
+    await view.get('[data-testid=quality-send]').trigger('click')
+    await flushPromises()
+    expect(api.create).toHaveBeenCalledWith({ ...input, plan_token: 'reviewed' })
+  })
+  it.each([
+    ['single', '3'], ['batch', '6']
+  ])('preserves %s settings through a temporary switch to the group scope', async (scope, count) => {
+    const view = render({ group_id: '7', account_id: '12', account_ids: '12,7', model: 'demo' })
+    await view.get('[data-testid=scope-' + scope + ']').trigger('click')
+    await view.get('#quality-repeats').setValue('3')
+    await view.get('#quality-concurrency').setValue('5')
+    await view.get('[data-testid=scope-group]').trigger('click')
+    expect(view.get('[data-testid=quality-estimate]').text()).toBe('1')
+    await view.get('[data-testid=scope-' + scope + ']').trigger('click')
+    expect(view.get<HTMLSelectElement>('#quality-repeats').element.value).toBe('3')
+    expect(view.get<HTMLSelectElement>('#quality-concurrency').element.value).toBe('5')
+    expect(view.get('[data-testid=quality-estimate]').text()).toBe(count)
+  })
+  it('does not submit a multi-request group estimate from an older server', async () => {
+    api.plan.mockResolvedValueOnce({ ...plan, requests: 4 })
+    const view = render({ group_id: '7', model: 'demo' })
+    await view.get('form').trigger('submit')
+    await flushPromises()
+    expect(fixtures.alert).toHaveBeenCalledWith(expect.stringContaining('超过 1 次'))
+    expect(view.find('[data-testid=quality-send]').exists()).toBe(false)
+    expect(api.create).not.toHaveBeenCalled()
+  })
+  it('requires another confirmation if the first account changes even with the same request count', async () => {
     api.create.mockRejectedValueOnce({ status: 409 })
-    api.plan.mockResolvedValueOnce(plan).mockResolvedValueOnce({ ...plan, requests: 2, plan_token: 'new' })
+    api.plan.mockResolvedValueOnce(groupPlan).mockResolvedValueOnce({ ...groupPlan, first_account_id: 13, first_account_name: 'Bob', plan_token: 'new' })
     const view = render({ group_id: '7', model: 'demo' })
     await view.get('form').trigger('submit')
     await flushPromises()
@@ -153,7 +197,8 @@ describe('ModelQualityView', () => {
     await flushPromises()
     expect(api.plan).toHaveBeenCalledTimes(2)
     expect(api.create).toHaveBeenCalledTimes(1)
-    expect(view.text()).toContain('账号可用性已经变化')
+    expect(view.text()).toContain('账号或可用性已变化')
+    expect(view.get('[data-testid=quality-first-account]').text()).toContain('Bob #13')
     await view.get('[data-testid=quality-send]').trigger('click')
     await flushPromises()
     expect(api.create).toHaveBeenLastCalledWith(expect.objectContaining({ plan_token: 'new' }))
@@ -163,11 +208,13 @@ describe('ModelQualityView', () => {
     await view.get('[data-testid=scope-batch]').trigger('click')
     await view.get('form').trigger('submit')
     expect(api.plan).not.toHaveBeenCalled()
-    api.plan.mockResolvedValueOnce({ ...plan, eligible: 0, requests: 0 })
+    api.plan.mockResolvedValueOnce({ ...groupPlan, eligible: 0, skipped: 1, requests: 0, skip_reasons: { disabled: 1 } })
     await view.get('[data-testid=scope-group]').trigger('click')
     await view.get('form').trigger('submit')
     await flushPromises()
     expect(view.get('[data-testid=quality-send]').attributes('disabled')).toBeDefined()
+    expect(view.get('[data-testid=quality-first-account]').text()).toContain('Alice #12')
+    expect(view.get('[role=dialog]').text()).toContain('账号停用')
     expect(api.create).not.toHaveBeenCalled()
   })
   it('explains why the single account was skipped before the request can be sent', async () => {
@@ -201,6 +248,120 @@ describe('ModelQualityView', () => {
     expect(fixtures.download).not.toHaveBeenCalled()
     await view.get('.btn-primary.btn-sm').trigger('click')
     expect(fixtures.download).toHaveBeenCalledWith(expect.any(Blob), 'pelican-12-70.html')
+  })
+  // SEERCAT-CUSTOM(model-quality) The sandbox, source and download share one original document.
+  it('uses the original HTML for the sandboxed grid, zoom, source and download', async () => {
+    const view = render({ job_id: '46' })
+    await flushPromises()
+    expect(view.get('.mock-animation').text()).toBe(code)
+    await button(view, '放大').trigger('click')
+    expect(view.get('[role="dialog"] .mock-animation').text()).toBe(code)
+    await view.get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
+    await button(view, '源码').trigger('click')
+    expect(view.get('pre').text()).toBe(code)
+    await view.get('[role="dialog"] button').trigger('click')
+    await view.get('[role="dialog"] .btn-primary').trigger('click')
+    const blob: Blob = fixtures.download.mock.calls[0][0]
+    const text = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsText(blob)
+    })
+    expect(text).toBe(code)
+  })
+  it('confirms before deleting, keeps failed deletes retryable, and never restores from a stale refresh', async () => {
+    const view = render({ job_id: '46' })
+    await flushPromises()
+    await view.get('article select').setValue('excellent')
+    await flushPromises()
+    await button(view, '删除作品').trigger('click')
+    expect(view.get('[role="dialog"]').text()).toContain('Sample · #12 · 轮次 1')
+    expect(view.get('[role="dialog"]').text()).toContain('此操作无法撤销')
+    await button(view, '关闭').trigger('click')
+    expect(api.deleteArtwork).not.toHaveBeenCalled()
+    api.deleteArtwork.mockRejectedValueOnce(new Error('temporary'))
+    await button(view, '删除作品').trigger('click')
+    await button(view, '确认删除').trigger('click')
+    await flushPromises()
+    expect(fixtures.alert).toHaveBeenCalled()
+    expect(view.get('#quality-result-70 .badge').text()).toBe('优秀')
+    expect(view.findAll('.mock-animation')).toHaveLength(2)
+    let finish!: () => void
+    api.deleteArtwork.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    await button(view, '确认删除').trigger('click')
+    expect(button(view, '确认删除').attributes('disabled')).toBeDefined()
+    await button(view, '确认删除').trigger('click')
+    expect(api.deleteArtwork.mock.calls).toEqual([[70], [70]])
+    expect(api.hideArtwork).not.toHaveBeenCalled()
+    finish()
+    await flushPromises()
+    expect(view.find('[role="dialog"]').exists()).toBe(false)
+    await button(view, '刷新').trigger('click')
+    await flushPromises()
+    const card = view.get('#quality-result-70')
+    expect(card.text()).toContain('作品已删除')
+    expect(card.text()).toContain('0.84s')
+    expect(card.text()).toContain('40')
+    expect(card.findAll('button').map(item => item.text())).toEqual(['重新检测', '暂停调度'])
+    expect(card.get('.badge').text()).toBe('已完成')
+    expect(card.find('select').exists()).toBe(false)
+    expect(api.detail).toHaveBeenCalledTimes(2)
+    expect(view.findAll('.mock-animation')).toHaveLength(1)
+  })
+  it('removes only the confirmed artwork from paired previews and closes an empty zoom', async () => {
+    const view = render({ job_id: '46' })
+    await flushPromises()
+    await button(view, '加入对比').trigger('click')
+    await button(view, '加入对比').trigger('click')
+    await button(view, '并排对比 · 2/2').trigger('click')
+    const removeInDialog = async () => {
+      const control = view.findAll('[role="dialog"] button').find(el => el.text() === '删除作品')
+      await control!.trigger('click')
+      await button(view, '确认删除').trigger('click')
+      await flushPromises()
+    }
+    await removeInDialog()
+    expect(view.findAll('[role="dialog"] .mock-animation')).toHaveLength(1)
+    expect(view.get('[role="dialog"]').text()).toContain('轮次 2')
+    expect(view.text()).toContain('并排对比 · 1/2')
+    await removeInDialog()
+    expect(api.deleteArtwork.mock.calls).toEqual([[70], [71]])
+    expect(view.find('[role="dialog"]').exists()).toBe(false)
+    expect(view.text()).toContain('并排对比 · 0/2')
+    expect(view.find('.mock-animation').exists()).toBe(false)
+  })
+  it('skips previously deleted details and invalidates open source and export dialogs on refresh', async () => {
+    const deleted = { ...sample, artwork_deleted: true }
+    api.results.mockResolvedValueOnce([deleted, { ...sample, id: 71 }])
+    const view = render({ job_id: '46' })
+    await flushPromises()
+    expect(api.detail.mock.calls).toEqual([[71]])
+    await button(view, '源码').trigger('click')
+    await view.get('[role="dialog"] button').trigger('click')
+    expect(view.findAll('[role="dialog"]')).toHaveLength(2)
+    api.results.mockResolvedValueOnce([deleted, { ...deleted, id: 71 }])
+    await button(view, '刷新').trigger('click')
+    await flushPromises()
+    expect(view.find('[role="dialog"]').exists()).toBe(false)
+    expect(view.text()).not.toContain(code)
+    expect(fixtures.download).not.toHaveBeenCalled()
+  })
+  it('drops a stale detail and respects a deletion discovered by a later detail request', async () => {
+    let finish!: (row: QualityResult) => void
+    api.detail.mockReturnValueOnce(new Promise<QualityResult>(resolve => { finish = resolve }))
+    api.detail.mockResolvedValueOnce({ ...sample, id: 71, artwork_deleted: true })
+    const view = render({ job_id: '46' })
+    await flushPromises()
+    expect(view.get('#quality-result-71').text()).toContain('作品已删除')
+    api.results.mockResolvedValueOnce([{ ...sample, artwork_deleted: true }, { ...sample, id: 71 }])
+    await button(view, '刷新').trigger('click')
+    await flushPromises()
+    finish({ ...sample, html: 'stale' })
+    await flushPromises()
+    expect(view.find('.mock-animation').exists()).toBe(false)
+    expect(api.detail).toHaveBeenCalledTimes(2)
+    expect(view.text()).not.toContain('stale')
   })
   it('keeps ratings separate from scheduling and confirms before pausing an account', async () => {
     const view = render({ job_id: '46' })

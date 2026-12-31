@@ -4,6 +4,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -96,18 +97,30 @@ func createQualityJobTx(ctx context.Context, tx *sql.Tx, job *service.ModelQuali
 		return err
 	}
 	job.ID, job.CreatedAt, job.Status = id, created, status
-	job.Total, job.Skipped, job.Finished, job.Failed = len(items), skipped, skipped, 0
+	job.Total, job.Running, job.Skipped, job.Finished, job.Failed = len(items), 0, skipped, skipped, 0
+	job.Progress = nil
 	return nil
 }
 
+// Only the active job needs its sample counters. Keep this projection
+// explicit so generated text and credentials cannot enter the SSE payload.
 const qualityJobColumns = `
 	SELECT j.id,j.group_id,j.creator_id,j.model,j.effort,j.prompt,j.repeats,j.concurrency,j.status,j.created_at,
-	       counts.total,counts.finished,counts.skipped,counts.failed
+	       counts.total,counts.running,counts.finished,counts.skipped,counts.failed,
+	       CASE WHEN counts.running > 0 THEN (
+		       SELECT json_agg(live ORDER BY live.id)
+		       FROM (
+			       SELECT id,ttft_ms,estimated_output_tokens,input_tokens,output_tokens,reasoning_tokens
+			       FROM seercat_quality_results
+			       WHERE job_id=j.id AND status='running' ORDER BY id LIMIT 5
+		       ) live
+	       ) END
 	FROM `
 
 const qualityJobCounts = ` j
 	CROSS JOIN LATERAL (
 		SELECT COUNT(*) AS total,
+		       COUNT(*) FILTER (WHERE status='running') AS running,
 		       COUNT(*) FILTER (WHERE status NOT IN ('queued','running')) AS finished,
 		       COUNT(*) FILTER (WHERE status='skipped') AS skipped,
 		       COUNT(*) FILTER (WHERE status='failed') AS failed
@@ -124,8 +137,12 @@ const qualityJobSelect = qualityJobColumns + "seercat_quality_jobs" + qualityJob
 
 func scanQualityJob(row rowScanner) (service.ModelQualityJob, error) {
 	var j service.ModelQualityJob
+	var progress []byte
 	err := row.Scan(&j.ID, &j.GroupID, &j.CreatorID, &j.Model, &j.Effort, &j.Prompt, &j.Repeats, &j.Concurrency,
-		&j.Status, &j.CreatedAt, &j.Total, &j.Finished, &j.Skipped, &j.Failed)
+		&j.Status, &j.CreatedAt, &j.Total, &j.Running, &j.Finished, &j.Skipped, &j.Failed, &progress)
+	if err == nil && len(progress) > 0 {
+		err = json.Unmarshal(progress, &j.Progress)
+	}
 	return j, err
 }
 
@@ -159,17 +176,29 @@ func (r *modelQualityRepository) List(ctx context.Context, page, size int) ([]se
 	return out, total, rows.Err()
 }
 
+// SEERCAT-CUSTOM(model-quality) Use the database clock across workers and
+// reconnects. A legacy running sample with no known start has no live timer.
+const qualityElapsedMS = `CASE WHEN r.status='running' AND r.started_at IS NOT NULL THEN
+	GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (statement_timestamp()-r.started_at))*1000)::bigint)
+	END`
+
+// Freeze only a running sample with no measured duration. PostgreSQL reads
+// the pre-transition values of status and started_at in the same UPDATE.
+const qualityFrozenMS = `COALESCE(NULLIF(r.duration_ms,0), ` + qualityElapsedMS + `, 0)`
+const qualityStoppedMetrics = `duration_ms=` + qualityFrozenMS + `,
+	estimated_output_tokens=CASE WHEN r.output_tokens>0 THEN 0 ELSE r.estimated_output_tokens END`
+
 // Only Detail reads the generated document. List and progress polling never
 // fetch a potentially large or untrusted HTML payload.
 const qualityResultColumns = `id,job_id,account_id,account_name,model,attempt,status,rating,error_message,
-	upstream_model,response_model,duration_ms,ttft_ms,input_tokens,output_tokens,reasoning_tokens,
-	html_complete,svg_count,animation_count,created_at`
+	upstream_model,response_model,duration_ms,ttft_ms,input_tokens,output_tokens,reasoning_tokens,estimated_output_tokens,
+	html_complete,svg_count,animation_count,created_at,artwork_deleted,` + qualityElapsedMS
 
 func scanQualityResult(row rowScanner) (service.ModelQualityResult, error) {
 	var v service.ModelQualityResult
 	err := row.Scan(&v.ID, &v.JobID, &v.AccountID, &v.AccountName, &v.Model, &v.Attempt, &v.Status, &v.Rating, &v.Error,
 		&v.UpstreamModel, &v.ResponseModel, &v.DurationMS, &v.TTFTMS, &v.InputTokens, &v.OutputTokens, &v.ReasoningTokens,
-		&v.HTMLComplete, &v.SVGCount, &v.AnimationCount, &v.CreatedAt, &v.HTML)
+		&v.EstimatedOutputTokens, &v.HTMLComplete, &v.SVGCount, &v.AnimationCount, &v.CreatedAt, &v.ArtworkDeleted, &v.ElapsedMS, &v.HTML)
 	return v, err
 }
 
@@ -204,10 +233,21 @@ func (r *modelQualityRepository) Detail(ctx context.Context, id int64) (*service
 	return &v, nil
 }
 
+// SEERCAT-CUSTOM(model-quality) Remove the content atomically, leaving the
+// execution metrics intact. Rechecking the flag on Rate prevents a late review.
+func (r *modelQualityRepository) DeleteArtwork(ctx context.Context, id int64) error {
+	return r.db.QueryRowContext(ctx, `
+		UPDATE seercat_quality_results r
+		SET artwork_deleted=TRUE, timeline_hidden=TRUE, html='', rating='unrated',
+		    html_complete=FALSE, svg_count=0, animation_count=0
+		WHERE id=$1 AND status='completed' AND NOT artwork_deleted AND html ~ '[^[:space:]]'
+		  AND `+qualityVisibleResult+` RETURNING id`, id).Scan(&id)
+}
+
 func (r *modelQualityRepository) Rate(ctx context.Context, id int64, rating string) error {
 	return r.db.QueryRowContext(ctx, `
 		UPDATE seercat_quality_results r SET rating=$2
-		WHERE id=$1 AND status='completed' AND `+qualityVisibleResult+` RETURNING id`, id, rating).Scan(&id)
+		WHERE id=$1 AND status='completed' AND NOT artwork_deleted AND `+qualityVisibleResult+` RETURNING id`, id, rating).Scan(&id)
 }
 
 // Claim serializes only the database handoff, never the actual upstream request.
@@ -229,7 +269,7 @@ func (r *modelQualityRepository) Claim(ctx context.Context) (int64, error) {
 			WHERE status='running' AND (heartbeat_at < NOW() - INTERVAL '2 minutes'
 			    OR created_at <= `+qualityHistoryCutoff+`) RETURNING id
 		)
-		UPDATE seercat_quality_results SET status='failed', error_message='interrupted'
+		UPDATE seercat_quality_results r SET status='failed', error_message='interrupted', `+qualityStoppedMetrics+`
 		WHERE job_id IN (SELECT id FROM stale) AND status IN ('queued','running')`)
 	if err != nil {
 		return 0, err
@@ -265,7 +305,7 @@ func (r *modelQualityRepository) Heartbeat(ctx context.Context, jobID int64) (bo
 
 func (r *modelQualityRepository) Start(ctx context.Context, id int64) (bool, error) {
 	result, err := r.db.ExecContext(ctx, `
-		UPDATE seercat_quality_results r SET status='running'
+		UPDATE seercat_quality_results r SET status='running', started_at=statement_timestamp()
 		FROM seercat_quality_jobs j
 		WHERE r.id=$1 AND r.status='queued' AND r.job_id=j.id
 		  AND j.status='running' AND j.heartbeat_at >= NOW() - INTERVAL '2 minutes'
@@ -277,6 +317,27 @@ func (r *modelQualityRepository) Start(ctx context.Context, id int64) (bool, err
 	return n == 1, err
 }
 
+// SEERCAT-CUSTOM(model-quality) Never store partial text. Delayed progress
+// cannot regress counters, revive a stopped job or overwrite its final usage.
+func (r *modelQualityRepository) Progress(ctx context.Context, item *service.ModelQualityResult) error {
+	if item == nil {
+		return errors.New("missing quality result")
+	}
+	var id int64
+	return r.db.QueryRowContext(ctx, `
+		UPDATE seercat_quality_results r
+		SET estimated_output_tokens=GREATEST(r.estimated_output_tokens,$2),
+		    ttft_ms=GREATEST(r.ttft_ms,$3),
+		    input_tokens=GREATEST(r.input_tokens,$4),
+		    output_tokens=GREATEST(r.output_tokens,$5),
+		    reasoning_tokens=GREATEST(r.reasoning_tokens,$6)
+		FROM seercat_quality_jobs j
+		WHERE r.id=$1 AND r.status='running' AND r.job_id=j.id
+		  AND j.status='running' AND j.heartbeat_at >= NOW() - INTERVAL '2 minutes'
+		  AND j.created_at > `+qualityHistoryCutoff+`
+		RETURNING r.id`, item.ID, item.EstimatedOutputTokens, item.TTFTMS, item.InputTokens, item.OutputTokens, item.ReasoningTokens).Scan(&id)
+}
+
 func (r *modelQualityRepository) Save(ctx context.Context, item *service.ModelQualityResult) error {
 	if item == nil || (item.Status != "completed" && item.Status != "failed" && item.Status != "skipped") {
 		return errors.New("invalid terminal quality result status")
@@ -284,16 +345,19 @@ func (r *modelQualityRepository) Save(ctx context.Context, item *service.ModelQu
 	var id int64
 	return r.db.QueryRowContext(ctx, `
 		UPDATE seercat_quality_results r
-		SET status=$2, error_message=$3, html=$4, upstream_model=$5, response_model=$6, duration_ms=$7,
+		SET status=$2, error_message=$3, html=$4, upstream_model=$5, response_model=$6,
+			duration_ms=CASE WHEN $2='failed' AND $7::bigint=0 THEN `+qualityFrozenMS+` ELSE $7 END,
 			ttft_ms=$8, input_tokens=$9, output_tokens=$10, reasoning_tokens=$11,
-			html_complete=$12, svg_count=$13, animation_count=$14, finished_at=statement_timestamp()
+			html_complete=$12, svg_count=$13, animation_count=$14, finished_at=statement_timestamp(),
+			estimated_output_tokens=CASE WHEN $10::bigint>0 THEN 0
+			    ELSE COALESCE(NULLIF($15::bigint,0),r.estimated_output_tokens) END
 		FROM seercat_quality_jobs j
 		WHERE r.id=$1 AND r.status='running' AND r.job_id=j.id
 		  AND j.status='running' AND j.heartbeat_at >= NOW() - INTERVAL '2 minutes'
 		  AND j.created_at > `+qualityHistoryCutoff+`
 		RETURNING r.id`, item.ID, item.Status, item.Error, item.HTML, item.UpstreamModel, item.ResponseModel,
 		item.DurationMS, item.TTFTMS, item.InputTokens, item.OutputTokens, item.ReasoningTokens,
-		item.HTMLComplete, item.SVGCount, item.AnimationCount).Scan(&id)
+		item.HTMLComplete, item.SVGCount, item.AnimationCount, item.EstimatedOutputTokens).Scan(&id)
 }
 
 func (r *modelQualityRepository) Cancel(ctx context.Context, jobID int64) error {
@@ -302,7 +366,7 @@ func (r *modelQualityRepository) Cancel(ctx context.Context, jobID int64) error 
 			UPDATE seercat_quality_jobs SET status='cancelled'
 			WHERE id=$1 AND status IN ('queued','running') AND created_at > `+qualityHistoryCutoff+` RETURNING id
 		), pending AS (
-			UPDATE seercat_quality_results SET status='cancelled'
+			UPDATE seercat_quality_results r SET status='cancelled', `+qualityStoppedMetrics+`
 			WHERE job_id IN (SELECT id FROM stopped) AND status IN ('queued','running')
 		)
 		SELECT id FROM stopped`, jobID).Scan(&jobID)
@@ -318,7 +382,7 @@ func (r *modelQualityRepository) Finish(ctx context.Context, jobID int64, status
 			WHERE id=$1 AND status='running' AND heartbeat_at >= NOW() - INTERVAL '2 minutes'
 			  AND created_at > `+qualityHistoryCutoff+` RETURNING id
 		), pending AS (
-			UPDATE seercat_quality_results SET status='failed', error_message='interrupted'
+			UPDATE seercat_quality_results r SET status='failed', error_message='interrupted', `+qualityStoppedMetrics+`
 			WHERE job_id IN (SELECT id FROM stopped) AND status IN ('queued','running')
 		)
 		SELECT id FROM stopped`, jobID, status).Scan(&jobID)

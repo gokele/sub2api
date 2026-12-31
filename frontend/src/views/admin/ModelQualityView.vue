@@ -50,7 +50,11 @@
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span class="badge" :class="statusColor(job)">{{ l[job.status] }}</span>
               <strong class="break-all font-medium">{{ job.model }}</strong>
-              <span class="text-xs text-gray-500 dark:text-gray-400">{{ job.effort || l.inherit }} · {{ l.repeats }} {{ job.repeats }} · {{ l.concurrency }} {{ job.concurrency }}</span>
+              <span class="text-xs text-gray-500 dark:text-gray-400">
+                {{ job.effort || l.inherit }} ·
+                <template v-if="job.group_id">{{ l.group }} #{{ job.group_id }}</template>
+                <template v-else>{{ l.repeats }} {{ job.repeats }} · {{ l.concurrency }} {{ job.concurrency }}</template>
+              </span>
             </div>
             <div class="flex items-center gap-3">
               <span class="text-xs tabular-nums" aria-live="polite">{{ l.progress }} {{ job.finished }} / {{ job.total }}</span>
@@ -75,7 +79,7 @@
         <template v-if="job && rows.length">
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ l.manual }}</p>
           <QualityGallery :key="job.id" :rows="rows" :selectedID="positiveId(route.query.result_id)" :busy="busy"
-            @rated="showRating" @retest="retest" />
+            @rated="showRating" @deleted="showDeleted" @retest="retest" />
         </template>
         <div v-else-if="loading || recentLoading" class="flex items-center justify-center gap-2 p-10 text-sm" role="status">
           <Icon name="refresh" class="motion-safe:animate-spin" size="sm" />{{ l.loading }}
@@ -96,26 +100,11 @@
               {{ review.input.group_id ? l.group + ' #' + review.input.group_id : l.account + ' #' + review.input.account_ids?.join(', #') }}
             </p>
           </div>
-          <dl class="grid grid-cols-3 gap-2 rounded-xl bg-gray-50 p-4 text-xs dark:bg-dark-900">
-            <div v-for="(count, name) in {eligible: review.plan.eligible, skip: review.plan.skipped, plan: review.plan.requests}" :key="name">
-              <dt class="text-gray-500 dark:text-gray-400">{{ l[name] }}</dt>
-              <dd class="mt-1 text-2xl font-semibold tabular-nums" :class="{'text-primary-700 dark:text-primary-300': name === 'plan'}">{{ count }}</dd>
-            </div>
-          </dl>
-          <div v-if="skipReasons.length" class="rounded-xl border border-gray-200 px-4 py-3 text-xs dark:border-dark-700">
-            <h4 class="mb-2 font-semibold">{{ l.skipReasons }}</h4>
-            <dl class="space-y-1 text-gray-600 dark:text-gray-300">
-              <div v-for="[reason, count] in skipReasons" :key="reason" class="flex justify-between gap-2">
-                <dt>{{ qualityReason(l, reason) }}</dt><dd class="font-medium tabular-nums">{{ count }}</dd>
-              </div>
-            </dl>
-          </div>
+          <QualityPlanSummary :group="review.input.group_id" :plan="review.plan" />
           <div class="space-y-1 text-sm">
-            <p>{{ l.repeats }} {{ review.input.repeats }} · {{ l.concurrency }} {{ review.input.concurrency }}</p>
+            <p v-if="!review.input.group_id">{{ l.repeats }} {{ review.input.repeats }} · {{ l.concurrency }} {{ review.input.concurrency }}</p>
             <p>{{ l.pinned }}</p>
             <p v-if="review.plan.requests">{{ l.background }}</p>
-            <p v-if="!review.plan.requests" class="text-red-600 dark:text-red-300">{{ l.unavailable }}</p>
-            <p v-else-if="review.plan.skipped && !skipReasons.length">{{ l.skippedHelp }}</p>
             <p class="text-amber-700 dark:text-amber-300">{{ l.cost }}</p>
             <p class="text-xs leading-relaxed text-gray-500 dark:text-gray-400">{{ l.retention }}</p>
           </div>
@@ -147,7 +136,11 @@
             @click="choose(item)">
             <span class="min-w-0 text-sm">
               <span class="break-all font-medium">#{{ item.id }} · {{ item.model }}</span>
-              <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ dateTime(item) }} · {{ item.effort || l.inherit }} · {{ l.repeats }} {{ item.repeats }}</span>
+              <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                {{ dateTime(item) }} · {{ item.effort || l.inherit }} ·
+                <template v-if="item.group_id">{{ l.group }} #{{ item.group_id }}</template>
+                <template v-else>{{ l.repeats }} {{ item.repeats }}</template>
+              </span>
             </span>
             <span class="flex items-center gap-3 text-xs tabular-nums">
               {{ item.finished }} / {{ item.total }} <span class="badge" :class="statusColor(item)">{{ l[item.status] }}</span>
@@ -173,11 +166,12 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import QualityCheckForm from '@/components/admin/quality/QualityCheckForm.vue'
+import QualityPlanSummary from '@/components/admin/quality/QualityPlanSummary.vue'
 import QualityGallery from '@/components/admin/quality/QualityGallery.vue'
 import QualityTimeline from '@/components/admin/quality/QualityTimeline.vue'
 import QualityDisplaySettings from '@/components/admin/quality/QualityDisplaySettings.vue'
 import QualitySchedules from '@/components/admin/quality/QualitySchedules.vue'
-import { positiveId, qualityReason, useQualityLabels } from '@/components/admin/quality/qualityLabels'
+import { positiveId, useQualityLabels } from '@/components/admin/quality/qualityLabels'
 import { activeRun, useQualityRun } from '@/components/admin/quality/useQualityRun'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -203,7 +197,7 @@ async function showProgress() {
   }
   progressPanel.value?.scrollIntoView?.({ block: 'start' })
 }
-const { job, rows, open, reset, loading, unavailable, reconnecting, active, refresh, showRating } = useQualityRun()
+const { job, rows, open, reset, loading, unavailable, reconnecting, active, refresh, showRating, showDeleted } = useQualityRun()
 const usage = computed(() => rows.value.reduce((sum, item) => {
   sum.input += item.input_tokens || 0
   sum.output += item.output_tokens || 0
@@ -314,12 +308,13 @@ async function cancel() {
 
 const busy = ref(false)
 const review = ref<{ input: QualityInput; plan: QualityPlan; changed: boolean }>()
-const skipReasons = computed(() => Object.entries(review.value?.plan.skip_reasons ?? {}).filter(([, count]) => count > 0))
 async function prepare(input: QualityInput, changed = false) {
   if (busy.value) return
   busy.value = true
   try {
-    review.value = { input, plan: await api.plan(input), changed }
+    const plan = await api.plan(input)
+    if (input.group_id && plan.requests > 1) return app.showError(l.value.groupLimit)
+    review.value = { input, plan, changed }
   } catch (error) {
     showError(error)
   } finally {

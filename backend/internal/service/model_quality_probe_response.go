@@ -3,6 +3,7 @@ package service
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"io"
 	"slices"
@@ -27,10 +28,15 @@ type modelQualityDecoder struct {
 	text     strings.Builder
 	finished bool
 	chat     bool
+	meter    *modelQualityMeter
 }
 
-func readModelQualityResponse(body io.Reader, start time.Time, out *ModelQualityOutput) error {
+func readModelQualityResponse(ctx context.Context, body io.Reader, start time.Time, out *ModelQualityOutput, report func(ModelQualityProgress) error) error {
 	d := modelQualityDecoder{out: out, started: start}
+	if report != nil {
+		d.meter = newModelQualityMeter(ctx, out.UpstreamModel, report)
+		defer func() { d.meter.finish(d.text.String(), out) }()
+	}
 	limited := &io.LimitedReader{R: body, N: modelQualityWireLimit}
 	r := bufio.NewReader(limited)
 	// Some relays ignore stream=true and/or return incorrect Content-Type.
@@ -98,6 +104,9 @@ func (d *modelQualityDecoder) stream(r io.Reader) error {
 		if err := d.consume(frame.Data, frame.EventType, true); err != nil {
 			return err
 		}
+		if d.meter != nil {
+			d.meter.observe(d.text.String(), d.out)
+		}
 		// Chat usage may follow its stop chunk before [DONE].
 		if d.finished && (!d.chat || frame.Data == "[DONE]") {
 			return nil
@@ -126,7 +135,7 @@ func (d *modelQualityDecoder) appendText(text string) error {
 	return nil
 }
 
-func (d *modelQualityDecoder) metadata(obj gjson.Result) {
+func (d *modelQualityDecoder) metadata(obj gjson.Result, kind string) {
 	model := obj.Get("model").Str
 	if model == "" {
 		model = obj.Get("modelVersion").Str
@@ -137,6 +146,11 @@ func (d *modelQualityDecoder) metadata(obj gjson.Result) {
 	u := obj.Get("usage")
 	if u.IsObject() {
 		d.out.InputTokens = slices.Max([]int64{d.out.InputTokens, u.Get("input_tokens").Int(), u.Get("prompt_tokens").Int()})
+		// Anthropic can report a single placeholder output token in message_start,
+		// before any text. Its cumulative output arrives in message_delta.
+		if kind == "message_start" {
+			return
+		}
 		d.out.OutputTokens = slices.Max([]int64{d.out.OutputTokens, u.Get("output_tokens").Int(), u.Get("completion_tokens").Int()})
 		d.out.ReasoningTokens = slices.Max([]int64{d.out.ReasoningTokens, u.Get("output_tokens_details.reasoning_tokens").Int(), u.Get("completion_tokens_details.reasoning_tokens").Int()})
 	}
@@ -175,7 +189,7 @@ func (d *modelQualityDecoder) consume(data, event string, streaming bool) error 
 	} else if kind == "message_start" {
 		obj = obj.Get("message")
 	}
-	d.metadata(obj)
+	d.metadata(obj, kind)
 	if obj.Get("error").Type != gjson.Null || obj.Get("promptFeedback.blockReason").Str != "" {
 		return errors.New("upstream_error")
 	}

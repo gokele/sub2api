@@ -50,6 +50,8 @@ describe('QualityDisplaySettings', () => {
     const dialog = wrapper.getComponent(ConfirmDialog)
     expect(dialog.props('show')).toBe(true)
     expect(dialog.props('message')).toContain('有该分组权限')
+    expect(dialog.props('message')).toContain('原始 HTML 源码')
+    expect(dialog.props('message')).toContain('隔离框')
     dialog.vm.$emit('cancel')
     await flushPromises()
     expect(api.setEnabled).not.toHaveBeenCalled()

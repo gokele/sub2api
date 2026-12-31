@@ -28,13 +28,15 @@ type ModelQualityInput struct {
 }
 
 type ModelQualityPlan struct {
-	SkipReasons map[string]int `json:"skip_reasons,omitempty"`
-	Total       int            `json:"total"`
-	Eligible    int            `json:"eligible"`
-	Skipped     int            `json:"skipped"`
-	Requests    int            `json:"requests"`
-	Prompt      string         `json:"prompt"`
-	PlanToken   string         `json:"plan_token"`
+	FirstAccountID   int64          `json:"first_account_id,omitempty"`
+	FirstAccountName string         `json:"first_account_name,omitempty"`
+	SkipReasons      map[string]int `json:"skip_reasons,omitempty"`
+	Total            int            `json:"total"`
+	Eligible         int            `json:"eligible"`
+	Skipped          int            `json:"skipped"`
+	Requests         int            `json:"requests"`
+	Prompt           string         `json:"prompt"`
+	PlanToken        string         `json:"plan_token"`
 }
 
 type qualityAccountSource interface {
@@ -44,11 +46,19 @@ type qualityAccountSource interface {
 }
 
 type qualityProbe interface {
-	ProbeModelQuality(context.Context, *Account, string, string) (ModelQualityOutput, error)
+	ProbeModelQuality(context.Context, *Account, string, string, func(ModelQualityProgress) error) (ModelQualityOutput, error)
 }
 
 type qualitySlotSource interface {
 	AcquireAccountSlot(context.Context, int64, int) (*AcquireResult, error)
+}
+
+// SEERCAT-CUSTOM(model-quality) A group represents one sample per run, including
+// schedules saved by older versions with multiple repeats or concurrent accounts.
+func (i *ModelQualityInput) limitGroupSample() {
+	if i.GroupID > 0 {
+		i.Repeats, i.Concurrency = 1, 1
+	}
 }
 
 func (i *ModelQualityInput) validate() error {
@@ -67,6 +77,7 @@ func (i *ModelQualityInput) validate() error {
 	if i.GroupID < 0 || (i.GroupID > 0) == (len(i.AccountIDs) > 0) || len(i.AccountIDs) > modelQualityAccountLimit {
 		return infraerrors.BadRequest("INVALID_QUALITY_SCOPE", "Select one group or 1–500 accounts")
 	}
+	i.limitGroupSample()
 	if len(i.AccountIDs) > 0 {
 		i.AccountIDs = slices.Clone(i.AccountIDs)
 		slices.Sort(i.AccountIDs)
@@ -84,22 +95,21 @@ func (s *ModelQualityService) prepare(ctx context.Context, input *ModelQualityIn
 	}
 	accounts := make(map[int64]*Account)
 	ids := input.AccountIDs
+	plan := &ModelQualityPlan{SkipReasons: make(map[string]int), Prompt: ModelQualityPrompt}
 	if input.GroupID > 0 {
-		// ListByGroup excludes disabled accounts. Keep them visible in the skipped results.
-		group, _, err := s.accounts.ListWithFilters(ctx, pagination.PaginationParams{Page: 1, PageSize: modelQualityAccountLimit + 1}, "", "", "", "", input.GroupID, "")
+		// Match the default Accounts table (name ASC, id ASC). Select before
+		// eligibility checks so a disabled first row never charges a different account.
+		params := pagination.PaginationParams{Page: 1, PageSize: 1, SortBy: "name", SortOrder: pagination.SortOrderAsc}
+		group, _, err := s.accounts.ListWithFilters(ctx, params, "", "", "", "", input.GroupID, "")
 		if err != nil {
 			return nil, nil, err
 		}
-		if len(group) > modelQualityAccountLimit {
-			return nil, nil, infraerrors.BadRequest("QUALITY_GROUP_TOO_LARGE", "Select up to 500 accounts per job")
+		if len(group) > 0 {
+			first := &group[0]
+			ids = []int64{first.ID}
+			accounts[first.ID] = first
+			plan.FirstAccountID, plan.FirstAccountName = first.ID, first.Name
 		}
-		for i := range group {
-			a := &group[i]
-			ids = append(ids, a.ID)
-			accounts[a.ID] = a
-		}
-		slices.Sort(ids)
-		ids = slices.Compact(ids)
 	} else {
 		rows, err := s.accounts.GetByIDs(ctx, ids)
 		if err != nil {
@@ -111,7 +121,7 @@ func (s *ModelQualityService) prepare(ctx context.Context, input *ModelQualityIn
 			}
 		}
 	}
-	plan := &ModelQualityPlan{SkipReasons: make(map[string]int), Total: len(ids), Prompt: ModelQualityPrompt}
+	plan.Total = len(ids)
 	items := make([]ModelQualityResult, 0, len(ids)*input.Repeats)
 	// The token is a change detector. Authorization and eligibility are checked independently.
 	hash := sha256.New()
@@ -188,6 +198,12 @@ func (s *ModelQualityService) Results(ctx context.Context, id int64) ([]ModelQua
 func (s *ModelQualityService) Detail(ctx context.Context, id int64) (*ModelQualityResult, error) {
 	return s.repo.Detail(ctx, id)
 }
+
+// SEERCAT-CUSTOM(model-quality) Permanent removal is distinct from timeline visibility.
+func (s *ModelQualityService) DeleteArtwork(ctx context.Context, id int64) error {
+	return s.repo.DeleteArtwork(ctx, id)
+}
+
 func (s *ModelQualityService) Rate(ctx context.Context, id int64, rating string) error {
 	switch rating {
 	case "excellent", "normal", "suspect", "unrated":

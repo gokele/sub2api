@@ -232,8 +232,7 @@ func (d *qualityDrawing) displayable(svg *html.Node) bool {
 	return visit(svg, 0, false) && visible
 }
 
-// sanitizeQualityAnimation is for the image-only viewer in qualityPreview.ts.
-// Never serve the original model HTML to timeline viewers, even as a fallback.
+// SEERCAT-CUSTOM(model-quality) The legacy image-only format never falls back to raw HTML.
 func sanitizeQualityAnimation(raw string) string {
 	if raw == "" || len(raw) > modelQualityTextLimit || strings.Count(raw, "<") > 6000 {
 		return ""

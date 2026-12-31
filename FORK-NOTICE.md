@@ -3,6 +3,16 @@
 本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.34](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.34)。上游提交为 [73c6954c4](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
 
 <!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
+## 2026-12-31 · v0.2.34-seerCat.3 · 原始 HTML 动画、作品删除与实时进度
+
+继续基于 [Wei-Shaw/sub2api v0.2.34](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)，上一份 Linux amd64 安装包见 [v0.2.34-seerCat.2](https://github.com/gokele/sub2api/releases/tag/v0.2.34-seerCat.2)。
+
+- 管理员按分组检测时，每次只向账号列表默认排序的首个账号发送一次请求。试算显示账号，确认前首位发生变化要重新核对。定时计划在触发时选取首位，单账号与批量模式保持原规则。
+- 在检测卡片显示计时与已接收的 Token。进度通过原有事件流和轮询更新，按样本分别统计，超时提示区分是否收到文本。固定提示词、5 分钟总时限、客户计费与用户端展示权限保持原样。
+- 检测卡片、分组和账号时间线、放大及对比视图在隔离框内自动运行作品原始 HTML。授权查看者可获取源码。旧接口默认保留只返回清洗后 SVG 的行为。管理员可单独删除作品、源码和评级，并保留检测耗时和用量。
+- 新增迁移 257，保存开始时间、文本估算值和删除标记。保留既有迁移、旧记录和上游实际用量。复核方式见[维护规则](AGENTS.md)，升级注意事项见[中文发布说明](docs/releases/v0.2.34-seerCat.3.md)。
+
+<!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
 ## 2026-12-31 · v0.2.34-seerCat.2 · 模型质量检测与分组时间线
 
 上游基线仍为 [v0.2.34](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)。上一份 Linux amd64 安装包见 [v0.2.34-seerCat.1](https://github.com/gokele/sub2api/releases/tag/v0.2.34-seerCat.1)。

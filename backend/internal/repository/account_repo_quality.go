@@ -13,7 +13,7 @@ import (
 
 // Restrict the model before choosing the latest attempt, but apply its rating
 // afterwards so an older matching result cannot override a newer one.
-const qualityFinalAttempts = " AND r.status IN ('completed','failed') AND " + qualityVisibleResult
+const qualityFinalAttempts = " AND r.status IN ('completed','failed') AND NOT r.artwork_deleted AND " + qualityVisibleResult
 const qualityLatestOrder = " ORDER BY r.created_at DESC, r.id DESC LIMIT 1"
 
 func filterLatestAccountQuality(q *dbent.AccountQuery, f service.AdminAccountQualityFilter) {

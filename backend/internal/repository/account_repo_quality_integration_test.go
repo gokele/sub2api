@@ -86,4 +86,15 @@ func TestModelQualityAccountList(t *testing.T) {
 	for _, item := range list("model-b", "untested", 1, 10, 5) {
 		require.Nil(t, item.QualityLatest)
 	}
+
+	// Removing the current artwork also removes it from the latest-rating
+	// filter, allowing the previous retained test for that model to surface.
+	_, err = tx.ExecContext(ctx, `UPDATE seercat_quality_results
+		SET artwork_deleted=TRUE, timeline_hidden=TRUE, rating='unrated'
+		WHERE account_id=$1 AND model='model-a' AND rating='normal'`, a)
+	require.NoError(t, err)
+	require.Equal(t, e, list("model-a", "normal", 1, 10, 1)[0].ID)
+	latest := list("model-a", "excellent", 1, 10, 1)
+	require.Equal(t, a, latest[0].ID)
+	require.Equal(t, "excellent", latest[0].QualityLatest.Rating)
 }

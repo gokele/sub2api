@@ -63,7 +63,7 @@ func TestModelQualityProbeRequests(t *testing.T) {
 				Extra:       map[string]any{openai_compat.ExtraKeyResponsesSupported: tc.name != "chat"},
 				Proxy:       proxy, ProxyID: &proxy.ID,
 			}
-			out, err := s.ProbeModelQuality(context.Background(), a, "alias", tc.effort)
+			out, err := s.ProbeModelQuality(context.Background(), a, "alias", tc.effort, nil)
 			require.NoError(t, err)
 			require.Equal(t, tc.model, out.UpstreamModel)
 			require.Equal(t, "reported", out.ResponseModel)
@@ -139,7 +139,7 @@ func TestModelQualityProbeNoMutationOrRetry(t *testing.T) {
 			repo := &openAIAccountTestRepo{}
 			s := &AccountTestService{httpUpstream: m, cfg: &config.Config{}, accountRepo: repo}
 			a := &Account{ID: 42, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Credentials: map[string]any{"api_key": "test-key"}}
-			out, err := s.ProbeModelQuality(context.Background(), a, "gpt-5.4", "")
+			out, err := s.ProbeModelQuality(context.Background(), a, "gpt-5.4", "", nil)
 			require.EqualError(t, err, tc.want)
 			require.Empty(t, out.Text)
 			require.Len(t, m.requests, 1)
@@ -152,17 +152,17 @@ func TestModelQualityProbeNoMutationOrRetry(t *testing.T) {
 	m := &modelQualityTransport{}
 	s := &AccountTestService{httpUpstream: m, cfg: &config.Config{}}
 	a := &Account{ID: 42, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Credentials: map[string]any{}}
-	_, err := s.ProbeModelQuality(context.Background(), a, "gpt-5.4", "")
+	_, err := s.ProbeModelQuality(context.Background(), a, "gpt-5.4", "", nil)
 	require.EqualError(t, err, "missing_credentials")
 	a.Credentials = map[string]any{"api_key": "test-key", "base_url": "file:///path"}
-	_, err = s.ProbeModelQuality(context.Background(), a, "gpt-5.4", "")
+	_, err = s.ProbeModelQuality(context.Background(), a, "gpt-5.4", "", nil)
 	require.EqualError(t, err, "invalid_upstream")
 	a.ProxyID = &a.ID
-	_, err = s.ProbeModelQuality(context.Background(), a, "gpt-5.4", "")
+	_, err = s.ProbeModelQuality(context.Background(), a, "gpt-5.4", "", nil)
 	require.EqualError(t, err, "proxy_unavailable")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err = s.ProbeModelQuality(ctx, a, "gpt-5.4", "")
+	_, err = s.ProbeModelQuality(ctx, a, "gpt-5.4", "", nil)
 	require.ErrorIs(t, err, context.Canceled)
 	require.Empty(t, m.requests)
 }
@@ -222,7 +222,7 @@ data: {"candidates":[{"content":{"parts":[{"text":"</svg>"}]},"finishReason":"ST
 		t.Run(tc.name, func(t *testing.T) {
 			var out ModelQualityOutput
 			body := iotest.OneByteReader(strings.NewReader(strings.ReplaceAll(tc.stream, "\n", "\r\n")))
-			require.NoError(t, readModelQualityResponse(body, time.Now(), &out))
+			require.NoError(t, readModelQualityResponse(t.Context(), body, time.Now(), &out, nil))
 			require.Equal(t, "actual", out.ResponseModel)
 			require.Equal(t, "<svg>鹈鹕</svg>", out.Text)
 			require.Equal(t, int64(13), out.InputTokens)
@@ -251,7 +251,7 @@ func TestModelQualityProbeIncompleteOrOversized(t *testing.T) {
 		{"{\"status\":\"completed\",\"output_text\":\"\xff\"}", "invalid_response"},
 	} {
 		var out ModelQualityOutput
-		err := readModelQualityResponse(strings.NewReader(tc.body), time.Now(), &out)
+		err := readModelQualityResponse(t.Context(), strings.NewReader(tc.body), time.Now(), &out, nil)
 		require.EqualError(t, err, tc.code)
 		require.Empty(t, out.Text)
 	}

@@ -107,18 +107,15 @@
           <p v-if="!review.item.enabled" class="text-xs text-gray-500 dark:text-gray-400">{{ l.disabledHint }}</p>
         </div>
         <div class="space-y-1">
-          <p class="break-all">{{ review.item.input.model }} · {{ review.item.input.effort || q.inherit }} · {{ q.repeats }} {{ review.item.input.repeats }} · {{ q.concurrency }} {{ review.item.input.concurrency }}</p>
+          <p class="break-all">{{ review.item.input.model }} · {{ review.item.input.effort || q.inherit }}</p>
           <p v-if="review.item.input.group_id">{{ q.group }} #{{ review.item.input.group_id }} · {{ l.groupHint }}</p>
-          <p v-else class="max-h-20 overflow-y-auto break-words">{{ q.account }} #{{ review.item.input.account_ids?.join(', #') }}</p>
+          <template v-else>
+            <p>{{ q.repeats }} {{ review.item.input.repeats }} · {{ q.concurrency }} {{ review.item.input.concurrency }}</p>
+            <p class="max-h-20 overflow-y-auto break-words">{{ q.account }} #{{ review.item.input.account_ids?.join(', #') }}</p>
+          </template>
         </div>
-        <dl class="grid grid-cols-3 gap-2 rounded-lg bg-gray-50 p-3 text-center dark:bg-dark-900">
-          <div v-for="(count, key) in { eligible: review.plan.eligible, skip: review.plan.skipped, plan: review.plan.requests }" :key="key">
-            <dt class="text-xs text-gray-500 dark:text-gray-400">{{ q[key] }}</dt>
-            <dd class="font-semibold tabular-nums">{{ count }}</dd>
-          </div>
-        </dl>
+        <QualityPlanSummary :group="review.item.input.group_id" :plan="review.plan" />
         <p class="text-sm text-amber-700 dark:text-amber-300">{{ l.cost }} {{ q.cost }}</p>
-        <p v-if="!review.plan.requests" role="alert" class="text-sm text-amber-700 dark:text-amber-300">{{ q.unavailable }}</p>
         <p v-if="!review.plan.next_run_at" role="alert" class="text-red-600 dark:text-red-300">{{ l.dateHint }}</p>
       </div>
       <template #footer>
@@ -145,6 +142,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import QualityCheckForm from './QualityCheckForm.vue'
+import QualityPlanSummary from './QualityPlanSummary.vue'
 import { useQualityLabels } from './qualityLabels'
 
 defineEmits<{ open: [id: number] }>()
@@ -157,7 +155,7 @@ const zh = {
   name: '任务名称', nameHint: '最多填写 80 个字符，请勿使用控制字符。', repeat: '执行频率', once: '仅一次', hourly: '每小时', daily: '每天', weekly: '每周',
   minute: '第几分钟（0–59）', when: '执行时间', day: '星期', days: ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'],
   dateHint: '请选择有效的未来时间。', preview: '试算并确认', review: '确认定时任务', save: '确认保存', cancel: '取消', remove: '删除',
-  groupHint: '每次执行按当时的分组成员检测，实际请求数可能变化。', cost: '以上为当前单次执行的预计请求数。',
+  groupHint: '每次执行时重新确定首个账号。', cost: '以上为当前单次执行的预计请求数。',
   removeHint: '删除后不再触发新检测，已开始的检测和历史结果将保留。', changed: '未能保存更改，请刷新列表，核对设置后重试。',
   planError: '试算失败，请核对时间和检测范围后重试。', unsupported: '当前执行频率无法编辑。'
 }
@@ -168,7 +166,7 @@ const en: typeof zh = {
   name: 'Schedule name', nameHint: 'Use up to 80 characters without control characters.', repeat: 'Frequency', once: 'Once', hourly: 'Hourly', daily: 'Daily', weekly: 'Weekly',
   minute: 'Minute (0–59)', when: 'Run at', day: 'Weekday', days: ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
   dateHint: 'Choose a valid future time.', preview: 'Preview schedule', review: 'Confirm schedule', save: 'Confirm and save', cancel: 'Cancel', remove: 'Delete',
-  groupHint: 'Each run checks the group members at that time. Request counts may change.', cost: 'The estimate is for one run with current accounts.',
+  groupHint: 'The first account is determined again at each run.', cost: 'The estimate is for one run with current accounts.',
   removeHint: 'Deleting this schedule stops future runs. Active jobs and previous results are kept.', changed: 'Could not save changes. Refresh the list and review the settings.',
   planError: 'Could not preview the schedule. Check the time and targets.', unsupported: 'This frequency cannot be edited.'
 }
@@ -279,12 +277,20 @@ function prepare(input: QualityInput) {
   const { id, name, revision, enabled } = d.item
   void preview({ id, name: name.trim(), revision, enabled, timezone: zone.value, cron, run_at: runAt, input })
 }
-async function preview(item: Schedule) {
+async function preview(source: Schedule) {
   if (busy.value) return
+  // SEERCAT-CUSTOM(model-quality) Resuming an older group schedule bypasses the form.
+  const item = source.input.group_id
+    ? { ...source, input: { ...source.input, repeats: 1, concurrency: 1 } }
+    : source
   busy.value = true
   error.value = ''
   try {
     const plan = await api.planSchedule(item)
+    if (item.input.group_id && plan.requests > 1) {
+      error.value = q.value.groupLimit
+      return
+    }
     review.value = { item, plan }
   } catch { error.value = l.value.planError }
   finally { busy.value = false }

@@ -220,8 +220,18 @@ func (s *ModelQualityService) execute(parent context.Context, job *ModelQualityJ
 	}
 	defer slot.ReleaseFunc()
 	start := time.Now()
-	out, err := s.probe.ProbeModelQuality(ctx, a, job.Model, job.Effort)
+	out, err := s.probe.ProbeModelQuality(ctx, a, job.Model, job.Effort, func(p ModelQualityProgress) error {
+		// SEERCAT-CUSTOM(model-quality) Streaming progress is best-effort. Never
+		// block the upstream reader or turn a missed update into another request.
+		writeCtx, stop := context.WithTimeout(ctx, 500*time.Millisecond)
+		defer stop()
+		return s.repo.Progress(writeCtx, &ModelQualityResult{
+			ID: r.ID, JobID: r.JobID, TTFTMS: p.TTFTMS, EstimatedOutputTokens: p.EstimatedOutputTokens,
+			InputTokens: p.InputTokens, OutputTokens: p.OutputTokens, ReasoningTokens: p.ReasoningTokens,
+		})
+	})
 	r.DurationMS = time.Since(start).Milliseconds()
+	r.EstimatedOutputTokens = out.EstimatedOutputTokens
 	r.UpstreamModel, r.ResponseModel = out.UpstreamModel, out.ResponseModel
 	r.InputTokens, r.OutputTokens, r.ReasoningTokens, r.TTFTMS = out.InputTokens, out.OutputTokens, out.ReasoningTokens, out.TTFTMS
 	if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) {

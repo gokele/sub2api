@@ -37,6 +37,7 @@ type qualityHandlerRepo struct {
 	items                    []service.ModelQualityResult
 	page, size, reads, rates int
 	rating                   string
+	deleted                  bool
 }
 
 // Keep the worker idle even after Create signals it.
@@ -80,6 +81,14 @@ func (r *qualityHandlerRepo) Rate(_ context.Context, id int64, rating string) er
 		return sql.ErrNoRows
 	}
 	r.rating = rating
+	return nil
+}
+
+func (r *qualityHandlerRepo) DeleteArtwork(_ context.Context, id int64) error {
+	if id != 13 || r.deleted {
+		return sql.ErrNoRows
+	}
+	r.deleted = true
 	return nil
 }
 
@@ -130,6 +139,7 @@ func setupQualityHandler(t *testing.T) *qualityHandlerFixture {
 	g.GET("/jobs/:id/events", h.Events)
 	g.POST("/jobs/:id/cancel", h.Cancel)
 	g.GET("/results/:id", h.Detail)
+	g.DELETE("/results/:id", h.DeleteArtwork)
 	g.PUT("/results/:id/rating", h.Rate)
 	return f
 }
@@ -173,6 +183,24 @@ func TestModelQualityHandlerGuard(t *testing.T) {
 	f.principal.Policy.FullAccess = true
 	f.send(t, "GET", "/jobs/11", "", http.StatusOK)
 	require.Equal(t, 1, f.repo.reads)
+}
+
+func TestModelQualityHandlerDeleteArtwork(t *testing.T) {
+	f := setupQualityHandler(t)
+	f.role = service.RoleUser
+	f.send(t, "DELETE", "/results/13", "", http.StatusForbidden)
+	f.role = service.RoleAdmin
+	f.principal = &adminaccess.Principal{Policy: adminaccess.Policy{Rules: []adminaccess.Rule{{Permissions: []string{"accounts.read"}, AllGroups: true}}}}
+	f.send(t, "DELETE", "/results/13", "", http.StatusForbidden)
+	f.principal = nil
+	f.send(t, "DELETE", "/results/0", "", http.StatusBadRequest)
+	f.send(t, "DELETE", "/results/99", "", http.StatusNotFound)
+	require.False(t, f.repo.deleted)
+	result := f.send(t, "DELETE", "/results/13", "", http.StatusOK)
+	require.True(t, f.repo.deleted)
+	require.Contains(t, result.Body.String(), `"deleted":true`)
+	require.NotContains(t, result.Body.String(), "html")
+	f.send(t, "DELETE", "/results/13", "", http.StatusNotFound)
 }
 
 func TestModelQualityHandlerConfirmPlan(t *testing.T) {

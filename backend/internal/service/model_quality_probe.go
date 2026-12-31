@@ -58,7 +58,7 @@ func modelQualityUpstreamModel(a *Account, model string) string {
 // ProbeModelQuality bypasses the scheduler: never retry, refresh credentials,
 // recover an account, or turn an upstream error into a persistent state change.
 // Only stable error codes can leave this method, never URLs, bodies or headers.
-func (s *AccountTestService) ProbeModelQuality(ctx context.Context, a *Account, model, effort string) (ModelQualityOutput, error) {
+func (s *AccountTestService) ProbeModelQuality(ctx context.Context, a *Account, model, effort string, report func(ModelQualityProgress) error) (ModelQualityOutput, error) {
 	var out ModelQualityOutput
 	if err := ctx.Err(); err != nil {
 		return out, err
@@ -107,7 +107,7 @@ func (s *AccountTestService) ProbeModelQuality(ctx context.Context, a *Account, 
 	if resp.StatusCode != http.StatusOK {
 		return out, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
-	err = readModelQualityResponse(resp.Body, start, &out)
+	err = readModelQualityResponse(ctx, resp.Body, start, &out, report)
 	if ctx.Err() != nil {
 		out.Text = ""
 		return out, ctx.Err()

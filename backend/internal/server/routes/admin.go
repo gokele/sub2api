@@ -114,7 +114,7 @@ func RegisterAdminRoutes(
 		// 定时测试计划
 		registerScheduledTestRoutes(admin, h)
 
-		// SEERCAT-CUSTOM(model-quality) — keep generated documents behind admin authentication.
+		// SEERCAT-CUSTOM(model-quality) — keep job details, account metadata and writes behind admin authentication.
 		q := h.Admin.ModelQuality
 		quality := admin.Group("/model-quality", q.Guard)
 		quality.GET("/schedules", q.Schedules)
@@ -140,6 +140,7 @@ func RegisterAdminRoutes(
 		quality.POST("/jobs/:id/cancel", q.Cancel)
 		quality.GET("/jobs/:id/results", q.Results)
 		quality.GET("/results/:id", q.Detail)
+		quality.DELETE("/results/:id", q.DeleteArtwork)
 		quality.PUT("/results/:id/rating", q.Rate)
 
 		// 渠道管理

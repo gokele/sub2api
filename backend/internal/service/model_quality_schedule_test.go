@@ -5,6 +5,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,6 +21,9 @@ type qualityScheduleStore struct {
 
 func (r *qualityScheduleStore) DueSchedules(context.Context, time.Time) ([]QualitySchedule, error) {
 	return r.due, nil
+}
+func (r *qualityScheduleStore) Schedules(context.Context) ([]QualitySchedule, error) {
+	return slices.Clone(r.due), nil
 }
 func (r *qualityScheduleStore) SaveSchedule(_ context.Context, p QualitySchedule) (*QualitySchedule, error) {
 	return &p, nil
@@ -68,13 +72,16 @@ func TestModelQualityScheduleConfirmation(t *testing.T) {
 	review, err := s.PlanSchedule(t.Context(), p)
 	require.NoError(t, err)
 	require.True(t, review.NextRunAt.Equal(when))
-	require.Equal(t, 4, review.Requests)
+	require.Equal(t, 1, review.Requests)
+	require.Equal(t, int64(2), review.FirstAccountID)
 	p.Input.PlanToken = review.PlanToken
 	saved, err := s.SaveSchedule(t.Context(), 18, p)
 	require.NoError(t, err)
 	require.Nil(t, saved.NextRunAt)
 	require.False(t, saved.Enabled)
 	require.Empty(t, saved.Input.PlanToken)
+	require.Equal(t, 1, saved.Input.Repeats)
+	require.Equal(t, 1, saved.Input.Concurrency)
 	require.Equal(t, int64(18), saved.CreatorID)
 	p.Enabled = true
 	_, err = s.SaveSchedule(t.Context(), 18, p)
@@ -110,6 +117,11 @@ func TestModelQualityScheduleNoReplay(t *testing.T) {
 	disabled.ID = 7
 	disabled.Enabled = false
 	repo.due = []QualitySchedule{plan, once, busy, waiting, disabled}
+	listed, err := s.Schedules(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, 1, listed[0].Input.Repeats)
+	require.Equal(t, 1, listed[0].Input.Concurrency)
+	require.Equal(t, 2, repo.due[0].Input.Repeats, "dispatch still reads the legacy schedule")
 	require.NoError(t, s.runDueSchedules(t.Context(), now))
 	require.Len(t, repo.fired, 3)
 	require.Len(t, repo.queued, 2)
@@ -120,13 +132,20 @@ func TestModelQualityScheduleNoReplay(t *testing.T) {
 	require.Equal(t, "skipped", repo.fired[2].LastStatus)
 	require.Equal(t, ModelQualityPrompt, repo.queued[0].Prompt)
 	require.Equal(t, int64(18), repo.queued[0].CreatorID)
-	require.Len(t, f.rows, 5)
+	require.Equal(t, int64(7), repo.queued[0].GroupID)
+	require.Equal(t, 1, repo.queued[0].Repeats)
+	require.Equal(t, 1, repo.queued[0].Concurrency)
+	require.Len(t, f.rows, 1)
+	require.Equal(t, int64(2), f.rows[0].AccountID)
 	// Re-evaluate group membership and schedulability at dispatch.
-	for i := range f.accounts {
-		f.accounts[i].Schedulable = false
-	}
 	repo.due = []QualitySchedule{plan}
+	f.accounts[0].Schedulable = false
 	require.NoError(t, s.runDueSchedules(t.Context(), now))
 	require.Len(t, repo.queued, 2)
 	require.Equal(t, "skipped", repo.fired[3].LastStatus)
+	f.accounts = f.accounts[1:]
+	require.NoError(t, s.runDueSchedules(t.Context(), now))
+	require.Len(t, repo.queued, 3)
+	require.Len(t, f.rows, 1)
+	require.Equal(t, int64(1), f.rows[0].AccountID)
 }

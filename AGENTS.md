@@ -13,7 +13,7 @@
 
 | 标识 | 需要复核的内容 |
 | --- | --- |
-| `model-quality` | 2026-12-31，管理员鹈鹕检测、后台任务与定时计划、账号评级、分组与账号时间线、授权用户展示和 7 天自动清理。入口与复核步骤见下方同日 .2 记录。 |
+| `model-quality` | 2026-12-31，管理员鹈鹕检测、后台任务与定时计划、账号评级、分组与账号时间线、授权用户展示和 7 天自动清理。入口与复核步骤见下方同日 .3 和 .2 记录。 |
 | `oauth-env` | 检查 Gemini CLI、Antigravity 的授权与刷新流程、部署示例与后台提示。只从运行环境读取对应的 OAuth 客户端凭据。检查同步差异、测试和最终二进制中没有内置凭据。 |
 | `gpt63-persistent` | OpenAI 账号的 `extra.openai_gpt63_persistent_compat`，默认关闭。核对新增、编辑、批量编辑（勾选、筛选全量、默认保持、混选拒绝）、调度快照、中英文文案、HTTP、SSE、Chat、WebSocket 首帧和后续帧、透传与 HTTP 桥接。按实际出站模型判断，保留分组上限和拒绝策略。失败事件的 `gpt63_persistent` 只能携带固定枚举和布尔值，禁止增加原始请求字段。 |
 | `ui-theme` | 2026-12-20，首页和登录类页面的“轨道中继站”外观，后台不受影响。入口为 `components/station/`、`components/layout/AuthLayout.vue`、`styles/station.css`、`assets/station/`、`i18n/locales/{zh,en}/station.ts`；`HomeView.vue` 的默认首页、`RegisterView.vue` 的票根与分栏、登录页的第三方按钮分组、找回和重设密码页的 `scene`。同步后核对自定义首页、精简首页、站点名和图标、注册开关、验证码、用户协议、第三方登录、模型价格开关仍有效；首页与登录类页面之间的过渡（`router/stationTransition.ts`，在 `main.ts` 安装，只作用于这几个路径）不影响其他路由和登录跳转；系统开启“减少动态效果”时全部动画关闭；新手教程（`StationGuide.vue`）的 Claude Code、Codex 配置与后台“使用密钥”弹窗一致，隐藏 CCS 导入按钮时不显示 CC Switch；常见问题（`StationFaq.vue`）的报错与网关返回一致；核对首页和页尾中继站、接入插画、远景、FAQ 天线和中英文文案。检查 `StationDial.vue` 星盘跟随与点按收讯、邮箱聚焦、密码光圈闭合、明文半开、发送邮件时的信封；检查手机宽度和深色模式。运行 `HomeView.compact`、`AuthLayout`、`RegisterView`、`station-transition` 测试。 |
@@ -21,11 +21,21 @@
 | `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
 
 <!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
+### 2026-12-31 · v0.2.34-seerCat.3 分组单次检测与实时进度
+
+- `model-quality` 在 `backend/internal/service/model_quality_{jobs,schedule}.go` 按账号列表默认排序（名称、ID 升序）取首行，手动和定时检测每轮最多一个请求。复核 `QualityCheckForm.vue`、`QualityPlanSummary.vue`、`QualitySchedules.vue` 和 `ModelQualityView.vue`。检查首位变更需要确认、不可用跳过、旧计划强制一次、批量模式不变。
+- `model-quality` 复核 `model_quality_{meter,probe,probe_response,worker}.go`、`model_quality.go`、`repository/model_quality_repo.go`、`257_seercat_quality_started_at.sql`。新迁移添加启动时间、预估输出数值和删除标记。检查只写进度数字，未完成的 HTML 不落库，估算不参与客户计费和实际用量汇总。运行 `TestModelQualityResponsesLiveProgress`、`TestModelQualityEstimateBoundaries`、`TestModelQualityGroupFirst`、`TestModelQualitySchedule`，在临时数据库验证 256 升 257、空库安装、刷新恢复、结束停表、异常与取消保留进度。同步上游时核对迁移编号及已发布文件校验值。
+- 在 `api/admin/modelQuality.ts`、`useQualityRun.ts`、`QualityResultPanel.vue`、`qualityLabels.ts` 核对 SSE 进度、轮询回退、首次输出、输出估计与上游实报、总时限 300 秒和历史记录。运行 `pnpm --dir frontend run test:run Quality`，检查手机、暗色、中英文和刷新续计。
+- `model-quality` 2026-12-31，按用户要求改为原始 HTML 自动播放。复核 `model_quality_player.{go,html}`、`server/routes/user.go`、`model_quality_display.go`、`QualityPreview.vue`、`QualityDisplaySettings.vue` 和 `modelQuality.ts`。移除旧前端 `qualityPreview.ts`。鉴权后 `format=html` 允许取原文，默认格式沿用 .2 的清洗规则。用户端仍限制可用分组，隐藏账号与任务信息。只有固定空播放器可匿名加载。运行 `TestModelQualityPlayerIsolation`、`TestModelQualityDisplayOriginalPlayback` 和 `QualityPreview.spec.ts`，检查双层隔离、脚本和动效、视口卸载、单次通道、站点 CSP、禁外连、重播及未授权访问。不得给隔离框加同源权限。
+- `model-quality` 2026-12-31，复核 `model_quality_handler.go`、`model_quality_repo.go`、`account_repo_quality.go`、`admin.go`、`QualityGallery.vue` 和检测任务的删除交互。运行 `TestModelQualityDeleteArtwork`、`ModelQualityView.spec.ts`，核对二次确认、删除后刷新、清除源码和评级、账号历史回退、耗时与实际用量保留、仅移除时间线不删原作。
+- `fork-update` 保持上游 v0.2.34，`backend/cmd/server/VERSION` 为 `0.2.34-seerCat.3`。核对[中文发布说明](docs/releases/v0.2.34-seerCat.3.md)、单文件归档与独立校验文件，验证 .2 发现更新、.3 不重复提示。
+
+<!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
 ### 2026-12-31 · v0.2.34-seerCat.2 模型质量检测
 
 - `model-quality` 复核 `backend/internal/{service,repository,handler/admin}/model_quality*.go`、`account_repo_quality*.go`、`admin_account_quality*.go`、`server/routes/{admin,user}.go`、`wire.go` 及 Wire 自动生成的 `backend/cmd/server/wire_gen.go`。插件快照禁止携带评价。检查账号列表、导出、倍率刷新、批量操作和缓存标识使用一致筛选。迁移 `256_seercat_model_quality.sql` 新建独立表。上游若复用编号，先核对两个迁移的文件名、执行顺序和已部署库的校验记录，不修改已发布的 SQL。
 - 后端执行 `go test -mod=readonly -tags=unit ./internal/service ./internal/handler/admin ./internal/repository -run '^Test(ModelQuality|AccountReadableSnapshot)'`。验证固定原文、同账号串行、代理与模型映射、终止流、凭据隔离和取消。用独立 PostgreSQL、Redis 从迁移 255 升级和空库安装，运行 `TestModelQuality` 集成用例。复核多进程领任务、定时触发的事务与版本冲突、关闭页面后后台执行、七天过期、分组授权和按完成时间归档。仅用模拟上游，禁止生产检测。
-- 前端入口为 `ModelQualityView.vue`、`ModelQualityTimelineView.vue`、`components/admin/quality/`、`api/admin/modelQuality.ts`、`useModelQualityTimelineAccess.ts`、导航、账号管理和分组管理。运行 `pnpm --dir frontend run test:run Quality` 和全量回归。验证手机、暗色、中英文、断流回退、刷新恢复、四种定时方式、同小时切换、展示行增删改和下架。关闭后普通和精简模式均隐藏菜单，核对已打开页面的焦点与定时复查。用户端默认关闭，仅展示有权限的可见分组，预览不执行脚本、不发外部请求，用户接口不能返回账号、原始 HTML 或任务字段。
+- 前端入口为 `ModelQualityView.vue`、`ModelQualityTimelineView.vue`、`components/admin/quality/`、`api/admin/modelQuality.ts`、`useModelQualityTimelineAccess.ts`、导航、账号管理和分组管理。运行 `pnpm --dir frontend run test:run Quality` 和全量回归。验证手机、暗色、中英文、断流回退、刷新恢复、四种定时方式、同小时切换、展示行增删改和下架。关闭后普通和精简模式均隐藏菜单，核对已打开页面的焦点与定时复查。用户端默认关闭，仅展示有权限的可见分组，旧版 SVG 格式不执行脚本、不发外部请求，不返回账号、原始 HTML 或任务字段。新版原始 HTML 播放器见同日 .3 记录。
 - `fork-update` 维持上游 v0.2.34，`backend/cmd/server/VERSION` 为 `0.2.34-seerCat.2`。复核[中文发布说明](docs/releases/v0.2.34-seerCat.2.md)、Linux amd64 单文件归档、独立校验文件、上一修订号的升级提示和本版去重。
 
 ### 2026-12-31 · v0.2.34-seerCat.1 同步复核

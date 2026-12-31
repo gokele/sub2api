@@ -30,11 +30,11 @@ const schedule: QualitySchedule = {
   input: { account_ids: [3, 6], model: 'sample', effort: 'high', repeats: 2, concurrency: 3 }
 }
 const plan = { plan_token: 'review-token', next_run_at: candidate, requests: 4, eligible: 2, skipped: 0 }
-async function render(row = schedule) {
+async function render(row = schedule, locale = 'zh') {
   api.schedules.mockResolvedValue([row])
   const view = mount(QualitySchedules, {
     global: {
-      plugins: [createI18n({ legacy: false, locale: 'zh', missingWarn: false, fallbackWarn: false })],
+      plugins: [createI18n({ legacy: false, locale, missingWarn: false, fallbackWarn: false })],
       stubs: { teleport: true, Select: true }
     }
   })
@@ -97,8 +97,8 @@ describe('QualitySchedules', () => {
     }))
   })
 
-  it('allows dynamic groups with no eligible members now after confirmation', async () => {
-    api.planSchedule.mockResolvedValue({ ...plan, requests: 0, eligible: 0 })
+  it('allows saving a schedule when the first account is unavailable now, with no fallback account', async () => {
+    api.planSchedule.mockResolvedValue({ ...plan, requests: 0, eligible: 0, skipped: 1, first_account_name: 'Alice', first_account_id: 3, skip_reasons: { disabled: 1 } })
     const view = await render()
     await view.get('[data-testid="schedule-edit-42"]').trigger('click')
     await view.get('[data-testid="scope-group"]').trigger('click')
@@ -106,11 +106,56 @@ describe('QualitySchedules', () => {
     await view.get('[data-testid="schedule-enabled"]').trigger('click')
     await view.get('form').trigger('submit')
     await flushPromises()
-    expect(view.text()).toContain('当时的分组成员')
+    expect(view.text()).toContain('每次执行时重新确定首个账号')
+    expect(view.text()).toContain('不换号')
+    expect(view.text()).toContain('账号停用')
+    expect(view.get('[data-testid="quality-first-account"]').text()).toContain('Alice #3')
     expect(view.get('[data-testid="schedule-confirm"]').attributes('disabled')).toBeUndefined()
     expect(api.planSchedule.mock.calls[0][0].input).toEqual({
-      group_id: 8, model: 'sample', repeats: 2, effort: 'high', concurrency: 3
+      group_id: 8, model: 'sample', repeats: 1, effort: 'high', concurrency: 1
     })
+  })
+
+  it.each(['edit', 'toggle'])('normalizes a legacy group schedule on %s before the estimate and save', async action => {
+    const legacy = { ...schedule, input: { group_id: 8, model: 'sample', effort: 'high', repeats: 3, concurrency: 5 } }
+    const expected = { ...legacy.input, repeats: 1, concurrency: 1 }
+    api.planSchedule.mockResolvedValue({ ...plan, requests: 1, eligible: 1, first_account_name: 'Alice', first_account_id: 3 })
+    const view = await render(legacy)
+    await view.get('[data-testid=schedule-' + action + '-42]').trigger('click')
+    if (action === 'edit') {
+      expect(view.find('#quality-repeats').exists()).toBe(false)
+      expect(view.find('#quality-concurrency').exists()).toBe(false)
+      expect(view.get('[data-testid=quality-estimate]').text()).toBe('1')
+      await view.get('form').trigger('submit')
+    }
+    await flushPromises()
+    expect(api.planSchedule).toHaveBeenCalledWith(expect.objectContaining({ input: expected }))
+    expect(view.get('[data-testid=quality-first-account]').text()).toContain('Alice #3')
+    expect(view.text()).not.toMatch(/每账号次数|并发数/)
+    await view.get('[data-testid=schedule-confirm]').trigger('click')
+    await flushPromises()
+    expect(api.saveSchedule).toHaveBeenCalledWith(expect.objectContaining({ input: { ...expected, plan_token: 'review-token' } }))
+    expect(legacy.input.repeats).toBe(3)
+  })
+
+  it('explains the selection rule in English and shows no placeholder account for an empty group', async () => {
+    const row = { ...schedule, input: { group_id: 8, model: 'sample', effort: '', repeats: 3, concurrency: 4 } }
+    api.planSchedule.mockResolvedValue({ ...plan, requests: 0, eligible: 0 })
+    const view = await render(row, 'en')
+    await view.get('[data-testid=schedule-toggle-42]').trigger('click')
+    await flushPromises()
+    expect(view.text()).toContain('sorted by name, then by ID')
+    expect(view.text()).toContain('without trying another account')
+    expect(view.find('[data-testid=quality-first-account]').exists()).toBe(false)
+  })
+
+  it('does not let an old server schedule multiple requests for the group', async () => {
+    const view = await render({ ...schedule, input: { group_id: 8, model: 'sample', effort: '', repeats: 2, concurrency: 4 } })
+    await view.get('[data-testid=schedule-toggle-42]').trigger('click')
+    await flushPromises()
+    expect(view.text()).toContain('分组试算超过 1 次')
+    expect(view.find('[data-testid=schedule-confirm]').exists()).toBe(false)
+    expect(api.saveSchedule).not.toHaveBeenCalled()
   })
 
   it('requires a new estimate when resuming and disallows unavailable accounts', async () => {

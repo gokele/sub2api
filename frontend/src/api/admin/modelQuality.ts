@@ -35,6 +35,9 @@ export interface QualityPlan {
   eligible: number
   skipped: number
   requests: number
+  // SEERCAT-CUSTOM(model-quality) · A group plan selects just its first account, even if skipped.
+  first_account_id?: number
+  first_account_name?: string
   skip_reasons?: Record<string, number>
   prompt: string
   plan_token: string
@@ -56,6 +59,16 @@ export interface QualityTimelineRow {
   slots: { hour: number; count: number }[]
 }
 
+// SEERCAT-CUSTOM(model-quality) Per-request progress contains only numeric counters.
+export interface QualityProgress {
+  id: number
+  ttft_ms: number
+  estimated_output_tokens: number
+  input_tokens: number
+  output_tokens: number
+  reasoning_tokens: number
+}
+
 export interface QualityJob {
   id: number
   group_id?: number
@@ -66,6 +79,8 @@ export interface QualityJob {
   concurrency: number
   total: number
   finished: number
+  running?: number
+  progress?: QualityProgress[]
   skipped: number
   failed: number
   created_at: string
@@ -86,10 +101,13 @@ export interface QualityResult {
   created_at: string
   error: string
   html?: string
+  artwork_deleted?: boolean
   input_tokens: number
   output_tokens: number
   reasoning_tokens: number
   duration_ms: number
+  elapsed_ms?: number
+  estimated_output_tokens?: number
   ttft_ms: number
   svg_count: number
   animation_count: number
@@ -145,7 +163,7 @@ function watch(
   return () => controller.abort()
 }
 
-// SEERCAT-CUSTOM(model-quality) The customer routes expose only sanitized group previews.
+// SEERCAT-CUSTOM(model-quality) Original playback is a private, group-authorized JSON response.
 const userBase = '/model-quality'
 function timelineTarget(mode: QualityTimelineMode) {
   return mode === 'user' ? { path: userBase, params: {} } : { path: base, params: { kind: mode } }
@@ -203,7 +221,7 @@ export const modelQualityAPI = {
   async preview(rowId: number, hour: number, index: number, mode: QualityTimelineMode) {
     const { path, params } = timelineTarget(mode)
     return (await apiClient.get<{ html: string; time: string; result_id?: number }>(`${path}/timeline/preview`, {
-      params: { ...params, row_id: rowId, hour, index },
+      params: { ...params, row_id: rowId, hour, index, format: 'html' },
     })).data
   },
   async plan(input: QualityInput) {
@@ -225,6 +243,9 @@ export const modelQualityAPI = {
   },
   async detail(id: number) {
     return (await apiClient.get<QualityResult>(`${base}/results/${id}`)).data
+  },
+  async deleteArtwork(id: number) {
+    await apiClient.delete(`${base}/results/${id}`)
   },
   async cancel(id: number) {
     await apiClient.post(`${base}/jobs/${id}/cancel`)

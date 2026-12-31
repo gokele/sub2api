@@ -60,9 +60,9 @@ describe('model quality timeline isolation', () => {
     expect(get.mock.calls).toEqual([
       ['/model-quality/enabled'],
       ['/model-quality/timeline', { params: { before: 36000, page: 1 } }],
-      ['/model-quality/timeline/preview', { params: { row_id: 7, hour: 32400, index: 1 } }],
+      ['/model-quality/timeline/preview', { params: { row_id: 7, hour: 32400, index: 1, format: 'html' } }],
       ['/admin/model-quality/timeline', { params: { kind: 'account', before: 36000, page: 2 } }],
-      ['/admin/model-quality/timeline/preview', { params: { kind: 'group', row_id: 9, hour: 32400, index: 0 } }],
+      ['/admin/model-quality/timeline/preview', { params: { kind: 'group', row_id: 9, hour: 32400, index: 0, format: 'html' } }],
     ])
   })
 })

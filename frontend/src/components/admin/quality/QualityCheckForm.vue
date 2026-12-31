@@ -45,6 +45,7 @@
       <div v-if="loadFailed" class="flex items-center gap-2 text-sm text-red-600 dark:text-red-300" role="alert">
         {{ l.error }}<button type="button" class="underline" @click="loadTargets">{{ l.retry }}</button>
       </div>
+      <p v-if="scope === 'group'" class="text-xs leading-relaxed text-gray-600 dark:text-gray-300">{{ l.groupRule }}</p>
       <div v-if="scope === 'batch' && many.length" class="flex max-h-28 flex-wrap items-center gap-2 overflow-y-auto text-xs">
         <span>{{ l.selected }} · {{ many.length }}</span>
         <button type="button" class="text-primary-700 hover:underline dark:text-primary-300" @click="many = []">{{ l.clear }}</button>
@@ -54,24 +55,24 @@
         </button>
       </div>
       <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-12">
-        <div class="col-span-2 lg:col-span-5">
+        <div class="col-span-2" :class="scope === 'group' ? 'lg:col-span-6' : 'lg:col-span-5'">
           <label class="input-label" for="quality-model">{{ l.model }}</label>
           <input id="quality-model" v-model="model" type="text" list="quality-models" :placeholder="l.custom"
             maxlength="200" class="input" autocomplete="off" required @focus="suggestModels" />
           <datalist id="quality-models"><option v-for="id in suggestions" :key="id" :value="id" /></datalist>
         </div>
-        <div class="col-span-2 lg:col-span-3">
+        <div class="col-span-2" :class="scope === 'group' ? 'lg:col-span-6' : 'lg:col-span-3'">
           <label class="input-label" for="quality-effort">{{ l.effort }}</label>
           <select id="quality-effort" v-model="effort" class="input">
             <option value="">{{ l.inherit }}</option>
             <option v-for="level in ['low','medium','high','xhigh']" :key="level" :value="level">{{ level }}</option>
           </select>
         </div>
-        <div class="lg:col-span-2">
+        <div v-if="scope !== 'group'" class="lg:col-span-2">
           <label class="input-label" for="quality-repeats">{{ l.repeats }}</label>
           <select id="quality-repeats" v-model="repeats" class="input"><option v-for="n in 3" :key="n" :value="n">{{ n }}</option></select>
         </div>
-        <div class="lg:col-span-2">
+        <div v-if="scope !== 'group'" class="lg:col-span-2">
           <label class="input-label" for="quality-concurrency">{{ l.concurrency }}</label>
           <select id="quality-concurrency" v-model="concurrency" class="input"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
         </div>
@@ -80,8 +81,7 @@
       <div class="flex flex-wrap items-center justify-between gap-4">
         <p class="text-sm text-gray-500 dark:text-gray-400">
           <span v-if="tooMany" class="text-red-600">{{ l.limit }}</span>
-          <span v-else-if="estimated == null">{{ l.estimateGroup }}</span>
-          <span v-else>{{ l.estimate }} <strong class="tabular-nums text-gray-900 dark:text-white">{{ estimated }}</strong></span>
+          <span v-else>{{ l.estimate }} <strong data-testid="quality-estimate" class="tabular-nums text-gray-900 dark:text-white">{{ estimated }}</strong></span>
           <span class="mx-2 text-gray-300 dark:text-dark-500">·</span>{{ l.cost }}
         </p>
         <button type="submit" class="btn btn-primary w-full sm:w-auto" :disabled="busy || invalid || !ready">
@@ -143,22 +143,22 @@ if (props.initial) {
 const chosen = computed(() => scope.value === 'batch' ? many.value : single.value ? [single.value] : [])
 const tooMany = computed(() => scope.value === 'batch' && many.value.length > 500)
 const ready = computed(() => model.value.trim() && !tooMany.value && (scope.value === 'group' ? !!group.value : !!chosen.value.length))
-const estimated = computed(() => {
-  const size = scope.value === 'group' ? groups.value.find(g => g.id === group.value)?.count : chosen.value.length
-  return size === undefined ? null : size * repeats.value
-})
+// SEERCAT-CUSTOM(model-quality) Keep the manual repeat/concurrency selection when switching scopes.
+const estimated = computed(() => scope.value === 'group' ? Number(!!group.value) : chosen.value.length * repeats.value)
 function prepare() {
   if (!ready.value || props.busy) return
   emit('prepare', {
-    ...(scope.value === 'group' ? { group_id: group.value } : { account_ids: [...chosen.value] }),
-    model: model.value.trim(), effort: effort.value, repeats: repeats.value, concurrency: concurrency.value
+    model: model.value.trim(), effort: effort.value,
+    ...(scope.value === 'group'
+      ? { group_id: group.value, repeats: 1, concurrency: 1 }
+      : { account_ids: [...chosen.value], repeats: repeats.value, concurrency: concurrency.value })
   })
 }
 
 // Keep the remote index light; a deep link may reference an ID outside the current search page.
 const accounts = ref<number[]>([])
 const names = ref(new Map<number, string>())
-const groups = ref<{ id: number; name: string; count?: number }[]>([])
+const groups = ref<{ id: number; name: string }[]>([])
 const accountsLoading = ref(false)
 const groupsLoading = ref(false)
 const loadFailed = ref(false)
@@ -201,7 +201,7 @@ async function loadTargets() {
   void search('')
   groupsLoading.value = true
   try {
-    groups.value = (await adminAPI.groups.getAll()).map(g => ({ id: g.id, name: g.name, count: g.account_count }))
+    groups.value = (await adminAPI.groups.getAll()).map(g => ({ id: g.id, name: g.name }))
   } catch {
     loadFailed.value = true
   } finally {

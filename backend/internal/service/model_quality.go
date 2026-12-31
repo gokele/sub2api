@@ -11,47 +11,63 @@ const ModelQualityPrompt = "建一个 HTML，内容是 SVG 绘制一个鹈鹕骑
 type ModelQualityOutput struct {
 	Text, UpstreamModel, ResponseModel                 string
 	InputTokens, OutputTokens, ReasoningTokens, TTFTMS int64
+	EstimatedOutputTokens                              int64
+}
+
+// SEERCAT-CUSTOM(model-quality) Only numeric, in-flight samples enter the event stream.
+type ModelQualityProgress struct {
+	ID                    int64 `json:"id"`
+	TTFTMS                int64 `json:"ttft_ms"`
+	EstimatedOutputTokens int64 `json:"estimated_output_tokens"`
+	InputTokens           int64 `json:"input_tokens"`
+	OutputTokens          int64 `json:"output_tokens"`
+	ReasoningTokens       int64 `json:"reasoning_tokens"`
 }
 
 type ModelQualityJob struct {
-	ID          int64     `json:"id"`
-	GroupID     int64     `json:"group_id,omitempty"`
-	CreatorID   int64     `json:"-"`
-	Model       string    `json:"model"`
-	Effort      string    `json:"effort"`
-	Prompt      string    `json:"prompt"`
-	Status      string    `json:"status"`
-	Repeats     int       `json:"repeats"`
-	Concurrency int       `json:"concurrency"`
-	Total       int       `json:"total"`
-	Finished    int       `json:"finished"`
-	Skipped     int       `json:"skipped"`
-	Failed      int       `json:"failed"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          int64                  `json:"id"`
+	GroupID     int64                  `json:"group_id,omitempty"`
+	CreatorID   int64                  `json:"-"`
+	Model       string                 `json:"model"`
+	Effort      string                 `json:"effort"`
+	Prompt      string                 `json:"prompt"`
+	Status      string                 `json:"status"`
+	Repeats     int                    `json:"repeats"`
+	Concurrency int                    `json:"concurrency"`
+	Total       int                    `json:"total"`
+	Running     int                    `json:"running"`
+	Finished    int                    `json:"finished"`
+	Skipped     int                    `json:"skipped"`
+	Failed      int                    `json:"failed"`
+	CreatedAt   time.Time              `json:"created_at"`
+	Progress    []ModelQualityProgress `json:"progress,omitempty"`
 }
 
 type ModelQualityResult struct {
-	ID              int64     `json:"id"`
-	JobID           int64     `json:"job_id"`
-	AccountID       int64     `json:"account_id"`
-	AccountName     string    `json:"account_name"`
-	Model           string    `json:"model"`
-	Status          string    `json:"status"`
-	Rating          string    `json:"rating"`
-	Error           string    `json:"error"`
-	HTML            string    `json:"html,omitempty"`
-	UpstreamModel   string    `json:"upstream_model"`
-	ResponseModel   string    `json:"response_model"`
-	Attempt         int       `json:"attempt"`
-	SVGCount        int       `json:"svg_count"`
-	AnimationCount  int       `json:"animation_count"`
-	DurationMS      int64     `json:"duration_ms"`
-	TTFTMS          int64     `json:"ttft_ms"`
-	InputTokens     int64     `json:"input_tokens"`
-	OutputTokens    int64     `json:"output_tokens"`
-	ReasoningTokens int64     `json:"reasoning_tokens"`
-	HTMLComplete    bool      `json:"html_complete"`
-	CreatedAt       time.Time `json:"created_at"`
+	ID                    int64     `json:"id"`
+	JobID                 int64     `json:"job_id"`
+	AccountID             int64     `json:"account_id"`
+	AccountName           string    `json:"account_name"`
+	Model                 string    `json:"model"`
+	Status                string    `json:"status"`
+	Rating                string    `json:"rating"`
+	Error                 string    `json:"error"`
+	HTML                  string    `json:"html,omitempty"`
+	ArtworkDeleted        bool      `json:"artwork_deleted"`
+	UpstreamModel         string    `json:"upstream_model"`
+	ResponseModel         string    `json:"response_model"`
+	Attempt               int       `json:"attempt"`
+	SVGCount              int       `json:"svg_count"`
+	AnimationCount        int       `json:"animation_count"`
+	DurationMS            int64     `json:"duration_ms"`
+	ElapsedMS             *int64    `json:"elapsed_ms,omitempty"` // SEERCAT-CUSTOM(model-quality) Preserve a known zero.
+	TTFTMS                int64     `json:"ttft_ms"`
+	InputTokens           int64     `json:"input_tokens"`
+	OutputTokens          int64     `json:"output_tokens"`
+	EstimatedOutputTokens int64     `json:"estimated_output_tokens,omitempty"`
+	ReasoningTokens       int64     `json:"reasoning_tokens"`
+	HTMLComplete          bool      `json:"html_complete"`
+	CreatedAt             time.Time `json:"created_at"`
 }
 
 // SEERCAT-CUSTOM(model-quality) Separate user-visible display aliases from the admin-only targets.
@@ -65,6 +81,7 @@ type QualityDisplayRow struct {
 }
 
 type QualityTimelineScope struct {
+	OriginalHTML    bool // SEERCAT-CUSTOM(model-quality) Explicit playback format after checking access.
 	Kind            string
 	User            bool
 	AllowedGroupIDs []int64
@@ -121,11 +138,13 @@ type ModelQualityRepository interface {
 	List(ctx context.Context, page, size int) ([]ModelQualityJob, int, error)
 	Results(ctx context.Context, jobID int64) ([]ModelQualityResult, error)
 	Detail(ctx context.Context, id int64) (*ModelQualityResult, error)
+	DeleteArtwork(ctx context.Context, id int64) error
 	Rate(ctx context.Context, id int64, rating string) error
 	Cancel(ctx context.Context, jobID int64) error
 	Claim(ctx context.Context) (int64, error)
 	Heartbeat(ctx context.Context, jobID int64) (bool, error)
 	Start(ctx context.Context, id int64) (bool, error)
+	Progress(ctx context.Context, item *ModelQualityResult) error
 	Save(ctx context.Context, item *ModelQualityResult) error
 	Finish(ctx context.Context, jobID int64, status string) error
 	Cleanup(ctx context.Context, before time.Time) error

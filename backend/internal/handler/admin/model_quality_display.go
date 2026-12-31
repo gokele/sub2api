@@ -161,6 +161,9 @@ func (h *ModelQualityHandler) readPreview(c *gin.Context, user bool) {
 		response.BadRequest(c, "Invalid sample")
 		return
 	}
+	// SEERCAT-CUSTOM(model-quality) Only the format varies. The same scoped
+	// query authorizes access and the transport remains private JSON.
+	scope.OriginalHTML = c.Query("format") == "html"
 	v, err := h.svc.TimelinePreview(c.Request.Context(), scope, id, hour, index)
 	qualityReply(c, v, err)
 }

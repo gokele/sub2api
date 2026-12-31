@@ -41,9 +41,14 @@ func (s *ModelQualityService) TimelinePreview(ctx context.Context, scope Quality
 	if err != nil {
 		return nil, err
 	}
-	// Never return raw provider output via the timeline. Administrators can
-	// intentionally inspect the unmodified source on the separate results page.
-	out := &QualityTimelinePreview{Time: result.Time, HTML: sanitizeQualityAnimation(result.HTML)}
+	// SEERCAT-CUSTOM(model-quality) Original playback is opt-in for the
+	// sandboxed viewer. Older clients keep the script-free SVG projection.
+	out := &QualityTimelinePreview{Time: result.Time}
+	if scope.OriginalHTML {
+		out.HTML = result.HTML
+	} else {
+		out.HTML = sanitizeQualityAnimation(result.HTML)
+	}
 	if !scope.User {
 		out.ResultID = result.ResultID
 	}

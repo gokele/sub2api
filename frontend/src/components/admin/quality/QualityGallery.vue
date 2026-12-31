@@ -29,7 +29,8 @@
       <span class="tabular-nums">{{ page }} / {{ pageCount }}</span>
       <button type="button" class="btn btn-secondary btn-sm" :disabled="page >= pageCount" @click="changePage(page + 1)">{{ l.next }}</button>
     </div>
-    <BaseDialog :show="!!zoom.length" :title="zoom.length > 1 ? l.compare : l.previews" :width="zoom.length > 1 ? 'full' : 'wide'" @close="zoom = []">
+    <BaseDialog :show="!!zoom.length" :title="zoom.length > 1 ? l.compare : l.previews" :width="zoom.length > 1 ? 'full' : 'wide'"
+      :close-on-escape="!removal" @close="zoom = []">
       <div class="grid gap-4" :class="{ 'md:grid-cols-2': zoom.length > 1 }">
         <QualityResultPanel v-for="row in enlarged" :key="row.id" :row="row" large v-bind="panelProps(row)" v-on="actions(row)" />
       </div>
@@ -56,6 +57,16 @@
         <button type="button" class="btn btn-danger btn-sm" :disabled="pausing" @click="pauseAccount">{{ l.pause }}</button>
       </template>
     </BaseDialog>
+    <BaseDialog :show="!!removal" :title="l.deleteArtwork" width="narrow" :z-index="70"
+      :show-close-button="!deleting" :close-on-escape="!deleting" @close="!deleting && (removal = undefined)">
+      <p class="break-all font-semibold">{{ removal?.account_name }} · #{{ removal?.account_id }} · {{ l.repeatLabel }} {{ removal?.attempt }}</p>
+      <p class="mt-1 break-all font-mono text-xs text-gray-500 dark:text-gray-400">{{ removal?.upstream_model || removal?.model }}</p>
+      <p class="mt-3 text-sm leading-relaxed">{{ l.deleteNote }}</p>
+      <template #footer>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="deleting" @click="removal = undefined">{{ l.close }}</button>
+        <button type="button" class="btn btn-danger btn-sm" :disabled="deleting" @click="deleteArtwork">{{ l.confirmDelete }}</button>
+      </template>
+    </BaseDialog>
   </div>
 </template>
 
@@ -72,15 +83,15 @@ import QualityResultPanel from './QualityResultPanel.vue'
 import { useQualityLabels } from './qualityLabels'
 
 const props = defineProps<{ rows: QualityResult[]; selectedID?: number; busy: boolean }>()
-const emit = defineEmits<{ retest: [row: QualityResult]; rated: [id: number, rating: QualityRating] }>()
+const emit = defineEmits<{ retest: [row: QualityResult]; rated: [id: number, rating: QualityRating]; deleted: [id: number] }>()
 const l = useQualityLabels()
 const app = useAppStore()
 const perPage = 9
 const page = ref(1)
-const categories = ['all', 'unrated', 'excellent', 'normal', 'suspect', 'failed', 'skipped', 'queued', 'running', 'cancelled'] as const
+const categories = ['all', 'unrated', 'excellent', 'normal', 'suspect', 'failed', 'skipped', 'queued', 'running', 'cancelled', 'deleted'] as const
 type Category = typeof categories[number]
 const filter = ref<Category>('all')
-const category = (r: QualityResult) => r.status === 'completed' ? r.rating || 'unrated' : r.status
+const category = (r: QualityResult) => r.artwork_deleted ? 'deleted' : r.status === 'completed' ? r.rating || 'unrated' : r.status
 const counts = computed(() => {
   const values: Partial<Record<Category, number>> = { all: props.rows.length }
   for (const row of props.rows) {
@@ -111,6 +122,8 @@ const compare = ref<number[]>([])
 const zoom = ref<number[]>([])
 const source = ref<QualityResult>()
 const download = ref<QualityResult>()
+const removal = ref<QualityResult>()
+const deleting = ref(false)
 const pause = ref<QualityResult>()
 const pausing = ref(false)
 const paused = ref(new Set<number>())
@@ -121,10 +134,20 @@ const enlarged = computed(() => zoom.value.map(id => props.rows.find(r => r.id =
 // release payloads when their cards leave the page (except the two comparison selections).
 const documents = shallowReactive(new Map<number, string | null>())
 const inflight = new Set<number>()
+// SEERCAT-CUSTOM(model-quality) A deletion must close open documents and evict cached HTML.
+const deleted = computed(() => new Set(props.rows.filter(row => row.artwork_deleted).map(row => row.id)))
+watch(deleted, ids => {
+  if (!ids.size) return
+  compare.value = compare.value.filter(id => !ids.has(id))
+  zoom.value = zoom.value.filter(id => !ids.has(id))
+  if (source.value && ids.has(source.value.id)) source.value = undefined
+  if (download.value && ids.has(download.value.id)) download.value = undefined
+  if (removal.value && ids.has(removal.value.id)) removal.value = undefined
+})
 const wanted = computed(() => new Set([
   ...visible.value.filter(row => row.status === 'completed').map(row => row.id),
   ...compare.value, ...zoom.value, ...(source.value ? [source.value.id] : []), ...(download.value ? [download.value.id] : [])
-]))
+].filter(id => !deleted.value.has(id))))
 let disposed = false
 onBeforeUnmount(() => { disposed = true })
 function loadVisible() {
@@ -135,7 +158,13 @@ function loadVisible() {
     if (documents.has(id) || inflight.has(id)) continue
     inflight.add(id)
     void api.detail(id).then(item => {
-      if (!disposed && wanted.value.has(id)) documents.set(id, item.html || '')
+      if (disposed || !wanted.value.has(id)) return
+      if (item.artwork_deleted) {
+        documents.set(id, null)
+        emit('deleted', id)
+        return
+      }
+      documents.set(id, item.html || '')
     }).catch(() => {
       if (!disposed && wanted.value.has(id)) documents.set(id, null)
     }).finally(() => {
@@ -160,6 +189,7 @@ function actions(row: QualityResult) {
     zoom() { zoom.value = [row.id] },
     source() { source.value = row },
     download() { download.value = row },
+    deleteArtwork() { if (!deleting.value) removal.value = row },
     pause() { pause.value = row },
     retest() { zoom.value = []; emit('retest', row) },
     async rate(rating: QualityRating) {
@@ -175,6 +205,21 @@ function actions(row: QualityResult) {
         updating.value.delete(row.id)
       }
     }
+  }
+}
+async function deleteArtwork() {
+  const id = removal.value?.id
+  if (!id || deleting.value || deleted.value.has(id) || updating.value.has(id)) return
+  deleting.value = true
+  try {
+    await api.deleteArtwork(id)
+    emit('deleted', id)
+    removal.value = undefined
+    app.showSuccess(l.value.artworkDeleted)
+  } catch (error) {
+    app.showError(extractApiErrorMessage(error, l.value.actionError))
+  } finally {
+    deleting.value = false
   }
 }
 async function pauseAccount() {
