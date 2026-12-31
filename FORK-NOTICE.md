@@ -1,6 +1,15 @@
 # Sub2API · SeerCat 自维护版
 
-本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.33](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.33)。上游提交为 [efc24fdc0](https://github.com/Wei-Shaw/sub2api/commit/efc24fdc0bc22376cb0c5652960c4637269155b9)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.34](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.34)。上游提交为 [73c6954c4](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+
+<!-- SEERCAT-CUSTOM(fork-update) SEERCAT-CUSTOM(gpt63-persistent) -->
+## 2026-12-31 · v0.2.34-seerCat.1 · 同步上游 v0.2.34
+
+从 [v0.2.33](https://github.com/Wei-Shaw/sub2api/commit/efc24fdc0bc22376cb0c5652960c4637269155b9) 同步到 [v0.2.34](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)。上一份 Linux amd64 安装包为 [v0.2.33-seerCat.1](https://github.com/gokele/sub2api/releases/tag/v0.2.33-seerCat.1)。上游新增 12 个文件、修改 102 个文件。网关状态码、风控变化和数据库迁移 255 见[中文发布说明](docs/releases/v0.2.34-seerCat.1.md)。
+
+- 经维护者确认，`README.md`、`README_CN.md`、`README_JA.md` 保留自有文档和原作者署名，不加入 VoyageAge 与 KFCHost 两条推广。上游新增的三张图片照常同步。
+- `openai_ws_forwarder_ingress.go` 与 `openai_ws_v2_passthrough_adapter.go` 合入首轮连接失败时的切号处理，保留 GPT-6.3 按账号转换和分组策略。中英文 `admin/accounts.ts` 同步测试模型提示，保留持久推理开关文案。
+- 保留同目录配置、轨道中继站主题、SEO、自有更新源和通过环境变量提供的 OAuth 凭据。复核方式见[维护规则](AGENTS.md)。
 
 <!-- SEERCAT-CUSTOM(gpt63-persistent) SEERCAT-CUSTOM(fork-update) SEERCAT-CUSTOM(oauth-env) SEERCAT-CUSTOM(seo) -->
 ## 2026-12-27 · v0.2.33-seerCat.1 · 同步上游 v0.2.33

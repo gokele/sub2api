@@ -89,7 +89,9 @@ AI Studio 沿用 `GEMINI_OAUTH_CLIENT_ID` 和 `GEMINI_OAUTH_CLIENT_SECRET`。刷
 ## 后台在线更新
 
 <!-- SEERCAT-CUSTOM(fork-update) -->
-升级到 [v0.2.33-seerCat.1](docs/releases/v0.2.33-seerCat.1.md) 前，请备份数据库并核对风控设置。非生图的 OpenAI 上游安全拒绝默认计入自动封号次数。需要只留记录时，可开启「上游安全拒绝 / 护栏策略不计入封号次数」。此开关也适用于网络安全策略和 Claude 护栏。迁移 254 会更新用量表的图片尺寸约束，允许写入 8K 记录。
+升级到 [v0.2.34-seerCat.1](docs/releases/v0.2.34-seerCat.1.md) 前，请备份数据库、程序、数据目录和配置。迁移 255 会补建缺失的告警静默表和索引。若客户端对 503 自动重试，请留意渠道禁用的模型现在返回 404（`model_not_found`）。请核对渠道配置或更换模型。
+
+OpenAI 的 `invalid_prompt` 预检拒绝不再计入自动封号次数。带有明确安全策略提示的此类拒绝只留记录。其他非生图 OpenAI 安全拒绝默认仍计入自动封号次数。如需只留记录，可开启「上游安全拒绝 / 护栏策略不计入封号次数」。此开关也适用于网络安全策略和 Claude 护栏。
 
 点击管理后台的版本号，检查更新，阅读本版变更。备份后确认安装，再点击重启。更新程序会从 `gokele/sub2api` 下载安装包并校验 SHA-256，旧程序保存在同目录的 `sub2api.backup`。
 

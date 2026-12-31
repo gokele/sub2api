@@ -19,6 +19,12 @@
 | `config-path` | 2026-12-21，`backend/cmd/server/{main,config_path}.go` 在 CLI、安装检查、主进程启动前查找启动路径旁已有的 `config.yaml`。`backend/internal/setup/setup.go` 识别数据目录外已存在的显式配置文件。显式 `CONFIG_FILE` 或 `DATA_DIR` 优先，缺失时保留原有查找规则。用 `TestAdjacentConfig` 验证跨工作目录、显式覆盖、安装检测、重载端口、超时与错误路径。 |
 | `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
 
+### 2026-12-31 · v0.2.34-seerCat.1 同步复核
+
+- `gpt63-persistent` 核对 `openai_ws_forwarder_ingress.go`、`openai_ws_v2_passthrough_adapter.go` 的首轮连接失败切号和后续帧转换。运行 `TestHandleOpenAIWSIngressDialFailure_CrossAccountFailoverMatrix`、`TestProxyResponsesWebSocketV2Passthrough_DialFailureTriggersFailover`、`TestGPT63PersistentCompactFallback` 和 `TestRecordOpenAISafetyEvent_InvalidPromptNeverBansAtThresholdOneAndExcludesHistoricalRows`，检查分组限制、脱敏诊断与计数。复核中英文 `admin/accounts.ts` 的模型测试与兼容开关文案。
+- `ui-theme`、`seo`、`config-path`、`oauth-env` 检查首页和认证页、嵌入式 Web、同目录配置与 OAuth 凭据。核对渠道禁用模型返回 404 的变更。用临时数据库运行迁移 255 和 `TestOpsAlertSilences`，验证告警静默生效。
+- `fork-update` 将 `backend/cmd/server/VERSION` 设为 `0.2.34-seerCat.1`。三份 README 的冲突处理见[修改记录](FORK-NOTICE.md)，复核[中文发布说明](docs/releases/v0.2.34-seerCat.1.md)。检查单文件安装包与独立校验文件，验证 `0.2.33-seerCat.1` 能检测到本版，本版不重复提示。
+
 ### 2026-12-27 · v0.2.33-seerCat.1 同步复核
 
 - `gpt63-persistent` 在 `openai_gateway_{forward,passthrough,request_body}.go`、`gateway_forward_as_responses.go`、`openai_reasoning_effort_policy.go` 合并用量档位与出站转换。按真实模型识别 Astra 的 `disabled` 和转换后的 `persistent`，分组策略沿用上游输入规则。运行 `TestGPT63PersistentForwardedUsage`、`TestGPT63PersistentCompactFallback`、`TestGPT63PersistentCompactAfterRejectedField`、`TestWSPassthroughUsageMeta_GPT63PersistentAndDowngradedAlias` 和 `TestResponsesRequestFiltered`。检查开关关闭、降档、拒绝、别名、活跃历史、首字等待、切换模型和跨主机重试预算。
