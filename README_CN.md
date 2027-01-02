@@ -88,6 +88,9 @@ AI Studio 沿用 `GEMINI_OAUTH_CLIENT_ID` 和 `GEMINI_OAUTH_CLIENT_SECRET`。刷
 
 ## 后台在线更新
 
+<!-- SEERCAT-CUSTOM(fork-update) -->
+从 `v0.2.34-seerCat.4` 升级到 [v0.2.35-seerCat.1](docs/releases/v0.2.35-seerCat.1.md) 没有新增迁移，无需修改 `config.yaml`。升级前请核对批量生图的分组白名单、渠道限制与按张定价，以及 Gemini Flash 模型使用的价格表。绑定账号或关闭 Antigravity 混合调度时，如遇 `ACCOUNT_GROUP_PLATFORM_MISMATCH`，请检查目标分组与账号平台是否兼容。
+
 <!-- SEERCAT-CUSTOM(model-quality) -->
 从 .3 升级至 [v0.2.34-seerCat.4](docs/releases/v0.2.34-seerCat.4.md) 无需数据库迁移或配置修改。时间线默认按浏览器本地日期汇总，切换「按小时」会自动跳过当前页没有作品的时段。显示方式不改变执行频率。已有任务如需改为一天一次，请在「模型质量检测 → 定时任务」编辑原计划，选择「每天」，核对执行时区、时间和启用状态后确认保存。
 

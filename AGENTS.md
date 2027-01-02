@@ -20,6 +20,14 @@
 | `config-path` | 2026-12-21，`backend/cmd/server/{main,config_path}.go` 在 CLI、安装检查、主进程启动前查找启动路径旁已有的 `config.yaml`。`backend/internal/setup/setup.go` 识别数据目录外已存在的显式配置文件。显式 `CONFIG_FILE` 或 `DATA_DIR` 优先，缺失时保留原有查找规则。用 `TestAdjacentConfig` 验证跨工作目录、显式覆盖、安装检测、重载端口、超时与错误路径。 |
 | `fork-update` | `backend/cmd/server/VERSION`、更新服务、Redis 缓存隔离、版本徽章、安装脚本、本地打包和 `docs/releases/` 下的中文发布说明。核对版本比较、下载来源、归档校验、回滚和发布标记。 |
 
+<!-- SEERCAT-CUSTOM(fork-update) SEERCAT-CUSTOM(gpt63-persistent) SEERCAT-CUSTOM(model-quality) -->
+### 2027-01-02 · v0.2.35-seerCat.1 同步复核
+
+- `gpt63-persistent` 复核 `openai_gateway_{forward,passthrough,request_body}.go` 中对 `prompt_cache_options` 的筛选和 SSE 空输出补全。运行 `TestOpenAIGatewayService_Forward_PromptCacheOptions`、`TestOpenAIStreamingPassthrough`、`TestGPT63PersistentCompactFallback` 和 `TestGPT63PersistentCompactAfterRejectedField`，检查压缩换模型后仍按实际出站模型重算持久推理，保留分组限制。
+- `model-quality` 在 `account_handler.go`、`admin_{account,service}.go`、`wire.go` 和 `wire_gen.go` 复核账号筛选与后台任务。检查批量生图的定价依赖、账号分组平台校验与已有质量筛选和推理开关能同时生效。运行 `TestBatchRefreshTierCoversEveryPage`、`TestRedeemExportIncludesEveryPage`、`TestAdminService_.*GroupPlatformCompatibility`、`TestBatchImagePricing`、`TestModelQuality` 及前端 `Quality`、`BulkEditAccountModal` 和 `GroupSelector` 测试。
+- 在隔离 PostgreSQL 运行 `TestChannelMonitorListAvailability24h` 与用户排序测试，前端核对 `ChannelStatusV1View.availability`。检查 `deploy/config.example.yaml` 更新 Gemini 缓存价格示例后仍保留 `oauth-env` 说明。复核登录、首页、SEO、`TestAdjacentConfig` 与嵌入式 Web。
+- `fork-update` 以 [v0.2.35](FORK-NOTICE.md) 为基线，`backend/cmd/server/VERSION` 为 `0.2.35-seerCat.1`。核对[中文发布说明](docs/releases/v0.2.35-seerCat.1.md)、Linux amd64 单文件归档和独立校验文件，检查 `0.2.34-seerCat.4` 能检测到新版，本版不重复提示。
+
 <!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
 ### 2026-12-31 · v0.2.34-seerCat.4 按天查看与跳过空小时
 

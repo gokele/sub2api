@@ -1,6 +1,15 @@
 # Sub2API · SeerCat 自维护版
 
-本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.34](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.34)。上游提交为 [73c6954c4](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+本仓库由 [gokele](https://github.com/gokele/sub2api) 维护，基于 [Wei-Shaw/sub2api v0.2.35](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.35)。上游提交为 [ec1dc6514](https://github.com/Wei-Shaw/sub2api/commit/ec1dc65149d03e2d202f1f889051b97a736965c6)。首次导入源码快照时已移除内置 Google OAuth 客户端凭据，保留原作者署名及许可证。原项目版权归各自权利人所有，修改沿用原许可，见 [LICENSE](LICENSE) 和 [GPL v3 全文](LICENSE-GPL-3.0)。
+
+<!-- SEERCAT-CUSTOM(fork-update) SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(gpt63-persistent) -->
+## 2027-01-02 · v0.2.35-seerCat.1 · 同步上游 v0.2.35
+
+从 [v0.2.34](https://github.com/Wei-Shaw/sub2api/commit/73c6954c498473e98a166d2143d5653dae8458d3) 同步到 [v0.2.35](https://github.com/Wei-Shaw/sub2api/commit/ec1dc65149d03e2d202f1f889051b97a736965c6)。上一份 Linux amd64 安装包见 [v0.2.34-seerCat.4](https://github.com/gokele/sub2api/releases/tag/v0.2.34-seerCat.4)。
+
+- 两个正式标签间共新增 16 个文件、修改 64 个文件。完整应用差异，只有 `backend/cmd/server/VERSION` 使用自维护版号。补丁预检无冲突，复核 11 个与二开共改的文件，保留原有增删内容。
+- 渠道状态页加入近 24 小时可用率排序。同步分组平台校验、批量生图模型权限与计价、Gemini Flash 价格、OpenAI 兼容、分页导出和搜索修复。没有新增数据库迁移。
+- 保留鹈鹕检测和时间线、持久推理转换、OAuth 环境变量、同目录配置、主题、SEO 和自有在线更新源。详见[复核方法](AGENTS.md)和[升级说明](docs/releases/v0.2.35-seerCat.1.md)。
 
 <!-- SEERCAT-CUSTOM(model-quality) SEERCAT-CUSTOM(fork-update) -->
 ## 2026-12-31 · v0.2.34-seerCat.4 · 模型质量时间线
